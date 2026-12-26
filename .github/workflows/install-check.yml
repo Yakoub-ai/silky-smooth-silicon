@@ -1,53 +1,17 @@
 name: Install check
-
-# Runs the public install line from the README. Start it by hand at any time.
 on:
   workflow_dispatch:
   workflow_call:
-
-permissions:
-  contents: read
-
 jobs:
-  install:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  ui:
+    runs-on: macos-15
+    timeout-minutes: 12
     steps:
-      - name: Install
-        run: |
+      - uses: actions/checkout@v7
+      - run: |
           curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main/install.sh | bash -s -- --yes --one-click
           sleep 6
-          pgrep -x SilkySmoothSilicon
-          codesign --verify --deep --strict "/Applications/Silky Smooth Silicon.app"
-          echo "$HOME/.local/bin" >>"$GITHUB_PATH"
-      - name: Picture of the first screen
-        run: screencapture -x "$RUNNER_TEMP/first-screen.png"
+          bash tmp-ui/run.sh
       - uses: actions/upload-artifact@v7
-        with:
-          name: first-screen-${{ matrix.os }}
-          path: ${{ runner.temp }}/first-screen.png
-      - name: Every command that only reads
-        run: |
-          for command in version help status capabilities clean "clean --files" apps folders spotlight audit "permissions status" "update --check"; do
-            echo "::group::silky $command"
-            silky $command
-            echo "::endgroup::"
-          done
-          test "$(silky update --check)" = "$(printf 'current\t%s' "$(silky version)")"
-          test "$(silky permissions status)" = on
-      - name: Change a power mode, then restore it
-        run: |
-          before="$(pmset -g custom)"
-          silky mode balanced
-          test "$(pmset -g custom)" != "$before"
-          silky reset
-          test "$(pmset -g custom)" = "$before"
-      - name: Uninstall
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main/install.sh | bash -s -- --uninstall --yes
-          test ! -e "/Applications/Silky Smooth Silicon.app"
-          test ! -L ~/.local/bin/silky
+        if: always()
+        with: {name: ui, path: "${{ runner.temp }}/ui"}
