@@ -9,10 +9,13 @@ struct MainView: View {
             List(Pane.allCases, selection: Binding(get: { model.pane }, set: { if let pane = $0 { model.pane = pane } })) {
                 Label($0.rawValue, systemImage: $0.symbol).tag($0)
             }
+            .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(170)
         } detail: {
             PaneContent(model: model)
-                .navigationTitle(model.pane.rawValue)
+                // macOS uses this as the window title. "Settings" collides with System Settings.
+                .navigationTitle(model.pane == .settings ? "Silky Smooth Silicon" : model.pane.rawValue)
+                .id(model.pane)
         }
         .frame(minWidth: 680, minHeight: 460)
     }

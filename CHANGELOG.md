@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: opening Memory hid the sidebar and scrolled the app list, so the first apps were out of view.
+- Fixed: closing System Settings also closed Silky's window while Settings was open.
 - Report uses the same plain language as Tune-Up. Storage warns when less than 60 GB is free, unless the disk itself is smaller than 60 GB and still mostly free.
 - `silky clean --recommended`, `silky apps remove` and `silky trash --empty` ask before changing anything. Add `--yes` to skip the question.
 - README: Apple Silicon and macOS 14 at the top, how to put `silky` on the Terminal path, and that macOS may ask for folder access again after an update.

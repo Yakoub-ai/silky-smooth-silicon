@@ -29,25 +29,14 @@ struct MemoryView: View {
                 .padding(.bottom, 16)
             }
             Divider()
-            List(model.apps) { app in
-                let running = model.runningApp(app)
-                HStack(spacing: 10) {
-                    Image(nsImage: app.appPath.map { NSWorkspace.shared.icon(forFile: $0) } ?? NSWorkspace.shared.icon(for: .unixExecutable))
-                        .resizable().frame(width: 24, height: 24)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(app.name)
-                        if let detail = detail(app) { Text(detail).font(.caption).foregroundStyle(.secondary) }
-                    }
-                    Spacer()
-                    Text(app.bytes.memorySize).monospacedDigit().foregroundStyle(.secondary)
-                    if running != nil {
-                        Button("Quit") { model.quit(app) }.accessibilityLabel("Quit \(app.name)")
-                    } else if app.canStop {
-                        Button("Stop…") { stopping = app }.accessibilityLabel("Stop \(app.name)")
+            // Not a List: in this split view a second List hides the sidebar and scrolls this pane.
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(model.apps) { app in
+                        appRow(app)
+                        Divider()
                     }
                 }
-                .padding(.vertical, 2)
             }
         }
         .task {
@@ -66,6 +55,28 @@ struct MemoryView: View {
         } message: { app in
             Text("\(app.id)\n\nThis is a background program, and it can't ask you to save. Stop it only if you know what it does.")
         }
+    }
+
+    private func appRow(_ app: AppMemory) -> some View {
+        let running = model.runningApp(app)
+        return HStack(spacing: 10) {
+            Image(nsImage: app.appPath.map { NSWorkspace.shared.icon(forFile: $0) } ?? NSWorkspace.shared.icon(for: .unixExecutable))
+                .resizable().frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.name)
+                if let detail = detail(app) { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            Text(app.bytes.memorySize).monospacedDigit().foregroundStyle(.secondary)
+            if running != nil {
+                Button("Quit") { model.quit(app) }.accessibilityLabel("Quit \(app.name)")
+            } else if app.canStop {
+                Button("Stop…") { stopping = app }.accessibilityLabel("Stop \(app.name)")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 
     private var idleNames: String { model.idleApps.map(\.name).formatted(.list(type: .and)) }
