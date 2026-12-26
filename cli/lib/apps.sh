@@ -2,7 +2,13 @@
 # Installed apps, and removing one together with the files it left behind.
 # Everything goes to the Trash, so a mistake can be put back.
 
+# Most disks ignore case, so names are compared in lower case.
+silky_lower() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
 silky_app_paths() {
+  _own_id="$(silky_lower "$SILKY_BUNDLE_ID")"
   for _folder in "${SILKY_APPS_DIR:-/Applications}" "${HOME}/Applications"; do
     [ -d "$_folder" ] || continue
     find "$_folder" -mindepth 1 -maxdepth 2 -name '*.app' -prune -type d -print0 2>/dev/null
@@ -11,7 +17,7 @@ silky_app_paths() {
     # "..app" would make "." the app's name, and all of Library its leftovers.
     case "$(basename "$_app")" in .*) continue ;; esac
     # Apple's apps can't be removed, and Silky has its own uninstaller.
-    case "$(silky_app_id "$_app")" in com.apple.*|"$SILKY_BUNDLE_ID") continue ;; esac
+    case "$(silky_lower "$(silky_app_id "$_app")")" in com.apple.*|"$_own_id") continue ;; esac
     printf '%s\n' "$_app"
   done
 }
@@ -45,7 +51,7 @@ silky_app_leftovers() {
   _id="$(silky_app_id "$1")"
   _name="$(basename "$1" .app)"
   # A second copy of the app still needs them.
-  _copies="$(silky_app_paths | while IFS= read -r _other; do silky_app_id "$_other"; done | grep -Fxc -- "$_id" || true)"
+  _copies="$(silky_app_paths | while IFS= read -r _other; do silky_app_id "$_other"; done | grep -Fixc -- "$_id" || true)"
   [ "$_copies" -le 1 ] || return 0
   _l="${HOME}/Library"
   {
@@ -59,9 +65,8 @@ silky_app_leftovers() {
         done
         ;;
     esac
-    # macOS keeps its own data under these names. Upper and lower case are the
-    # same folder on most disks.
-    case "$(printf '%s' "$_name" | tr '[:upper:]' '[:lower:]')" in
+    # macOS keeps its own data under these names.
+    case "$(silky_lower "$_name")" in
       .*|com.apple.*|apple|addressbook|clouddocs|dock|icloud|knowledge|mobilesync) ;;
       *) printf '%s\n' "$_l/Application Support/$_name" "$_l/Caches/$_name" "$_l/Logs/$_name" ;;
     esac

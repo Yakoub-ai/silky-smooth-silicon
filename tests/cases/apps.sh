@@ -53,6 +53,14 @@ assert_eq "apps with hidden names are not listed" 0 "$(silky apps --tsv | grep -
 for bad in "$A/..app" "$A/...app"; do check_not "refuses ${bad##*/}" silky apps remove "$bad" --dry-run; done
 assert_eq "macOS's own folders are never leftovers, in any case" 1 "$(silky apps remove "$A/icloud.app" --dry-run | grep -c .)"
 
+# Most disks ignore case, so identifiers have to be compared that way too.
+app "$A/Fake Mail.app" Com.Apple.mail; app "$A/Fake Silky.app" DEV.silkysilicon.SilkySmoothSilicon
+mkdir -p "$L/Caches/com.apple.mail"
+for bad in "Fake Mail" "Fake Silky"; do check_not "refuses $bad" silky apps remove "$A/$bad.app" --dry-run; done
+app "$A/Twin.app" com.example.twin; app "$HOME/Applications/Twin 2.app" COM.example.Twin
+touch "$L/Preferences/com.example.twin.plist"
+assert_not_contains "copies are recognised in any case" "$(silky apps remove "$A/Twin.app" --dry-run)" "Preferences"
+
 # With two copies, the settings still belong to the other one.
 app "$HOME/Applications/Notes.app" com.example.notes
 silky apps remove "$A/Notes.app" >/dev/null

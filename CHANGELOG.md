@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Fixed: Uninstall Apps now ignores upper and lower case when it recognises Apple's apps, so an app posing as one can't put Apple's files in the Trash.
+
 ## 1.3.1
 
 - Uninstall Apps lists every file that will go to the Trash before you confirm.
