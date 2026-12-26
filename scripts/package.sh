@@ -36,4 +36,5 @@ cd "$ROOT/dist"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 shasum -a 256 "$ZIP" >"$ZIP.sha256"
+echo "$VERSION" >version.txt # what silky update --check reads
 echo "Built $ROOT/dist/$ZIP"

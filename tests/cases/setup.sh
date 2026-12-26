@@ -100,6 +100,26 @@ assert_eq "its command works" "$VERSION" "$("$HOME/.local/bin/silky" version)"
 assert_contains "it starts the installed app" "$(log)" "$WORKDIR/apps/$APP"
 assert_eq "the download is removed" "" "$(ls -A "$WORKDIR/web-tmp")"
 
+# --- Update ---
+INSTALLED="$WORKDIR/apps/$APP/Contents/Resources/cli/silky"
+up() { SILKY_DOWNLOAD_URL="file://$WORKDIR/web" /bin/bash "$INSTALLED" update "$@"; }
+check_not "no connection is an error" up --check
+for v in "<html>" "" "1.0; rm"; do echo "$v" >"$WORKDIR/web/version.txt"; check_not "refuses version [$v]" up --check; done
+echo "$VERSION" >"$WORKDIR/web/version.txt"; assert_contains "same version" "$(up --check)" "current"
+echo 1.0.9 >"$WORKDIR/web/version.txt"; assert_contains "older version" "$(up --check)" "current"
+echo 1.10.0 >"$WORKDIR/web/version.txt"; assert_eq "1.10 is newer than 1.9" "available	1.10.0" "$(up --check)"
+fake five; cp "$ROOT/install.sh" "$WORKDIR/dist/$APP/Contents/Resources/"
+mkdir -p "$WORKDIR/dist/$APP/Contents/Resources/scripts"; cp "$ROOT/scripts/install.sh" "$WORKDIR/dist/$APP/Contents/Resources/scripts/"
+codesign --force --deep --sign - "$WORKDIR/dist/$APP" 2>/dev/null
+cp "$ROOT/install.sh" "$WORKDIR/apps/$APP/Contents/Resources/"
+rm "$WORKDIR/web/$Z"; ditto -c -k --keepParent "$WORKDIR/dist/$APP" "$WORKDIR/web/$Z"
+check_not "a wrong checksum stops the update" up
+check "and keeps the old version" grep -q four "$WORKDIR/apps/$APP/Contents/MacOS/SilkySmoothSilicon"
+(cd "$WORKDIR/web" && shasum -a 256 "$Z" >"$Z.sha256")
+up >/dev/null 2>&1; assert_eq "update succeeds" 0 "$?"
+check "the new version is in place" grep -q five "$WORKDIR/apps/$APP/Contents/MacOS/SilkySmoothSilicon"
+check_not "a copy outside the app can't update itself" env SILKY_DOWNLOAD_URL="file://$WORKDIR/web" /bin/bash "$SILKY" update
+
 # --- Uninstall ---
 silky permissions install >/dev/null
 silky mode performance >/dev/null

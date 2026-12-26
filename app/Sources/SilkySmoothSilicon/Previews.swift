@@ -16,6 +16,7 @@ enum Previews {
             model.profiles = PowerProfiles(pmset.output)
             await model.scan()
             await model.loadApps()
+            await model.loadInstalledApps()
             await model.loadTuneUp()
             await model.loadFolders()
             await model.loadReport()
@@ -24,7 +25,7 @@ enum Previews {
             }
             for pane in Pane.allCases {
                 model.pane = pane
-                await save(PaneContent(model: model), NSSize(width: 590, height: 620), "\(folder)/\(pane).png", false)
+                await save(PaneContent(model: model).frame(minWidth: 590, minHeight: 620), NSSize(width: 590, height: 620), "\(folder)/\(pane).png", false)
             }
             exit(0)
         }

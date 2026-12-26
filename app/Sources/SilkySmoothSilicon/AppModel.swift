@@ -13,13 +13,14 @@ extension PowerMode {
 }
 
 enum Pane: String, CaseIterable, Identifiable {
-    case start = "Get Started", clean = "Clean Up", memory = "Memory", tuneUp = "Tune-Up", report = "Report", settings = "Settings"
+    case start = "Get Started", clean = "Clean Up", memory = "Memory", apps = "Uninstall Apps", tuneUp = "Tune-Up", report = "Report", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .start: return "flag"
         case .clean: return "sparkles"
         case .memory: return "memorychip"
+        case .apps: return "trash"
         case .tuneUp: return "checklist"
         case .report: return "doc.text"
         case .settings: return "gearshape"
@@ -47,6 +48,18 @@ final class AppModel: ObservableObject {
     @Published var cleanSummary: CleanSummary?
 
     @Published var apps: [AppMemory] = []
+    @Published var idleApps: [AppMemory] = []
+    @Published var installedApps: [CleanItem] = []
+    @Published var appSummary: String?
+
+    @Published var updateVersion: String?
+    @Published var updateStatus: String?
+    @Published var isUpdating = false
+    @Published var alertsOn = UserDefaults.standard.bool(forKey: "silky.alerts")
+    @Published var checksForUpdates = UserDefaults.standard.object(forKey: "silky.checkUpdates") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(checksForUpdates, forKey: "silky.checkUpdates") }
+    }
+
     @Published var spotlight: [SpotlightFolder] = []
     @Published var projectFolders: [String] = []
     @Published var report = ""
@@ -61,6 +74,13 @@ final class AppModel: ObservableObject {
     }
 
     let cli: SilkyCLI
+    let alerts = Alerts()
+    let activity = AppActivity()
+    /// Set by the menu bar icon, the only view that can open a window.
+    var openMainWindow: (() -> Void)?
+    var cpuTimes: [String: Double] = [:]
+    var cpuInterval: TimeInterval = 0
+    var cpuSampled = ProcessInfo.processInfo.systemUptime
     private let awake = KeepAwake()
     private let monitor = PowerSourceMonitor()
     private var timer: Timer?
@@ -90,6 +110,15 @@ final class AppModel: ObservableObject {
             await loadProfiles()
             await finishUpgrade()
         }
+        alerts.start()
+        startHourlyChecks()
+    }
+
+    func show(_ pane: Pane) {
+        self.pane = pane
+        openMainWindow?()
+        // Menu bar apps stay behind other windows unless they ask.
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     /// Opens the walkthrough once, on the first start.
@@ -97,7 +126,6 @@ final class AppModel: ObservableObject {
         let key = "silky.welcomed"
         guard !UserDefaults.standard.bool(forKey: key) else { return false }
         UserDefaults.standard.set(true, forKey: key)
-        pane = .start
         return true
     }
 
@@ -128,7 +156,7 @@ final class AppModel: ObservableObject {
         refresh()
     }
 
-    private func refresh() {
+    func refresh() {
         readings = Readings.current()
         launchAtLogin = LaunchAtLogin.isEnabled
     }
@@ -204,7 +232,7 @@ final class AppModel: ObservableObject {
     }
 
     @discardableResult
-    private func run(_ arguments: [String]) async -> Bool {
+    func run(_ arguments: [String]) async -> Bool {
         guard !isSwitching else { return false }
         isSwitching = true
         message = nil
@@ -236,68 +264,6 @@ final class AppModel: ObservableObject {
         awake.set(keepAwake && readings.source == .ac)
     }
 
-    // MARK: Clean up
-
-    var selectedBytes: Int64 {
-        selectedItems.reduce(0) { $0 + $1.bytes }
-    }
-
-    var selectedItems: [CleanItem] { cleanItems.filter { selection.contains($0.path) } }
-
-    func setFindsOldFiles(_ enabled: Bool) {
-        findsOldFiles = enabled
-        UserDefaults.standard.set(enabled, forKey: "silky.oldFiles")
-    }
-
-    func openTrash() {
-        NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
-    }
-
-    func scan() async {
-        guard !isScanning else { return }
-        isScanning = true
-        let result = await cli.run(["clean", "--tsv"] + (findsOldFiles ? ["--old-files"] : []))
-        let rows = CleanItem.parse(result.output)
-        cleanItems = rows.filter { $0.group != .blocked }
-        blockedFolders = rows.filter { $0.group == .blocked }
-        selection = Set(cleanItems.filter(\.recommended).map(\.path))
-        if !result.succeeded { message = result.message }
-        hasScanned = true
-        isScanning = false
-    }
-
-    func cleanSelected() async {
-        guard !isCleaning, !selection.isEmpty else { return }
-        isCleaning = true
-        let result = await cli.run(["clean", "--paths-from-stdin"], input: selection.sorted().joined(separator: "\n") + "\n")
-        cleanSummary = CleanSummary(result.output)
-        isCleaning = false
-        await scan()
-        refresh()
-    }
-
-    // MARK: Memory
-
-    func loadApps() async {
-        apps = await Task.detached { AppMemory.current() }.value
-    }
-
-    func runningApp(_ app: AppMemory) -> NSRunningApplication? {
-        guard let path = app.appPath, path != "/System/Library/CoreServices/Finder.app" else { return nil }
-        return NSWorkspace.shared.runningApplications.first {
-            $0.bundleURL?.path == path && $0.activationPolicy == .regular && $0 != .current
-        }
-    }
-
-    /// The same as choosing Quit in the app: it can still ask to save work.
-    func quit(_ app: AppMemory) {
-        runningApp(app)?.terminate()
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            await loadApps()
-        }
-    }
-
     // MARK: Tune-up
 
     func loadTuneUp() async {
@@ -323,6 +289,7 @@ final class AppModel: ObservableObject {
         case intelligence = "com.apple.Siri-Settings.extension"
         case loginItems = "com.apple.LoginItems-Settings.extension"
         case storage = "com.apple.settings.Storage"
+        case notifications = "com.apple.Notifications-Settings.extension"
         case files = "com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders"
     }
 

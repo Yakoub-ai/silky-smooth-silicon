@@ -7,6 +7,13 @@ LOG="${SILKY_CMD_LOG:-/dev/null}"
 if [ "${1:-}" = "-l" ]; then
   exec /usr/bin/osascript "$@"
 fi
+# Never reaches the real Finder: that would empty the tester's own Trash.
+case "$*" in
+  *Finder*)
+    if [ -n "${SILKY_MOCK_FINDER_ERROR:-}" ]; then echo "execution error: ($SILKY_MOCK_FINDER_ERROR)" >&2; exit 1; fi
+    exit 0
+    ;;
+esac
 if [ "${SILKY_MOCK_OSASCRIPT_OK:-1}" != "1" ]; then
   echo "execution error: User canceled. (-128)" >&2
   exit 1

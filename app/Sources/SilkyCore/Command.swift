@@ -6,6 +6,12 @@ public struct CommandResult: Sendable {
     public let errorOutput: String
     public var succeeded: Bool { status == 0 }
 
+    public init(status: Int32, output: String, errorOutput: String) {
+        self.status = status
+        self.output = output
+        self.errorOutput = errorOutput
+    }
+
     /// The last error line without its "ERROR" label, for showing to people.
     public var message: String {
         let line = errorOutput.split(separator: "\n").last.map(String.init) ?? "Something went wrong."

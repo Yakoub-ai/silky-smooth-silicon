@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 case "$*" in
+  *comm=*) printf '%s\n' /sbin/launchd "${SILKY_MOCK_OPEN_APP:-}" ;;
   *args*)
     echo "  501     1 02-10:11:12 /x/ms-playwright/chrome-headless-shell --headless"
     echo "  502     1 02-10:11:12 /x/ms-playwright/chrome-headless-shell --type=renderer --headless"

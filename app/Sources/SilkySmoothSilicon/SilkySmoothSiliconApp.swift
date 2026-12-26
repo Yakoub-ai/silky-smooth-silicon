@@ -52,9 +52,8 @@ struct MenuBarIcon: View {
             .accessibilityLabel("Silky Smooth Silicon, \(model.title(of: model.liveMode)) mode")
             .onAppear {
                 // The icon is the only view that exists at launch.
-                guard model.shouldWelcome() else { return }
-                openWindow(id: "main")
-                NSApp.activate(ignoringOtherApps: true)
+                model.openMainWindow = { openWindow(id: "main") }
+                if model.shouldWelcome() { model.show(.start) }
             }
     }
 }

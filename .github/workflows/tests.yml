@@ -51,6 +51,31 @@ jobs:
           cat install.sh | bash -s -- --yes
           sleep 5
           test "$(pgrep -x SilkySmoothSilicon)" != "$before"
+      - name: Update to a newer version from inside the app
+        timeout-minutes: 3
+        run: |
+          cp -R dist "$RUNNER_TEMP/web"
+          echo 99.0 >"$RUNNER_TEMP/web/version.txt"
+          export SILKY_DOWNLOAD_URL="file://$RUNNER_TEMP/web"
+          before="$(pgrep -x SilkySmoothSilicon)"
+          test "$(~/.local/bin/silky update --check)" = "$(printf 'available\t99.0')"
+          ~/.local/bin/silky update
+          sleep 5
+          test "$(pgrep -x SilkySmoothSilicon)" != "$before"
+      - name: Uninstall another app, then empty the real Trash
+        timeout-minutes: 3
+        run: |
+          app="/Applications/Silky Test.app"
+          mkdir -p "$app/Contents" ~/Library/Caches/com.example.silkytest
+          plutil -create xml1 "$app/Contents/Info.plist"
+          plutil -insert CFBundleIdentifier -string com.example.silkytest "$app/Contents/Info.plist"
+          ~/.local/bin/silky apps
+          ~/.local/bin/silky apps remove "$app"
+          test ! -e "$app"
+          test ! -e ~/Library/Caches/com.example.silkytest
+          test -e "$HOME/.Trash/Silky Test.app"
+          ~/.local/bin/silky trash --empty
+          test ! -e "$HOME/.Trash/Silky Test.app"
       - name: Uninstall
         timeout-minutes: 3
         run: |
@@ -79,4 +104,4 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           awk -v v="$version" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md >notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Silky Smooth Silicon $version" --notes-file notes.md \
-            "dist/Silky-Smooth-Silicon-$version.dmg" dist/Silky-Smooth-Silicon.zip dist/Silky-Smooth-Silicon.zip.sha256
+            "dist/Silky-Smooth-Silicon-$version.dmg" dist/Silky-Smooth-Silicon.zip dist/Silky-Smooth-Silicon.zip.sha256 dist/version.txt

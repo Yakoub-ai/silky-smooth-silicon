@@ -25,6 +25,7 @@ cp -R "$ROOT/cli" "$STAGE/Contents/Resources/cli"
 # The root install.sh downloads this app, then runs the installer inside it.
 mkdir "$STAGE/Contents/Resources/scripts"
 cp "$ROOT/scripts/install.sh" "$STAGE/Contents/Resources/scripts/"
+cp "$ROOT/install.sh" "$STAGE/Contents/Resources/" # used by silky update
 find "$STAGE" -name .DS_Store -delete
 chmod +x "$STAGE/Contents/Resources/cli/silky"
 cp "$ROOT/app/Resources/Info.plist" "$STAGE/Contents/"
@@ -38,7 +39,7 @@ xattr -cr "$STAGE"
 if [ "$IDENTITY" = "-" ]; then
   codesign --force --sign - "$STAGE"
 else
-  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$STAGE"
+  codesign --force --options runtime --timestamp --entitlements "$ROOT/app/Resources/Silky.entitlements" --sign "$IDENTITY" "$STAGE"
 fi
 codesign --verify --deep --strict "$STAGE"
 

@@ -8,7 +8,6 @@ extension Int64 {
 
 struct MenuBarView: View {
     @ObservedObject var model: AppModel
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -39,6 +38,15 @@ struct MenuBarView: View {
                 paneButton(.memory)
                 paneButton(.tuneUp)
             }
+            if let version = model.updateVersion {
+                HStack {
+                    Label("Version \(version) is available", systemImage: "arrow.down.circle.fill").font(.callout)
+                    Spacer()
+                    Button(model.isUpdating ? "Updating…" : "Update") { model.installUpdate() }
+                        .controlSize(.small)
+                        .disabled(model.isUpdating)
+                }
+            }
             if let message = model.message {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
@@ -46,7 +54,7 @@ struct MenuBarView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button("Settings…") { show(.settings) }
+                Button("Settings…") { model.show(.settings) }
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
@@ -141,7 +149,7 @@ struct MenuBarView: View {
     }
 
     private func paneButton(_ pane: Pane) -> some View {
-        Button { show(pane) } label: {
+        Button { model.show(pane) } label: {
             VStack(spacing: 4) {
                 Image(systemName: pane.symbol).font(.title3).frame(height: 20)
                 Text(pane.rawValue).font(.caption)
@@ -152,13 +160,6 @@ struct MenuBarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private func show(_ pane: Pane) {
-        model.pane = pane
-        openWindow(id: "main")
-        // Menu bar apps stay behind other windows unless they ask.
-        NSApp.activate(ignoringOtherApps: true)
     }
 }
 

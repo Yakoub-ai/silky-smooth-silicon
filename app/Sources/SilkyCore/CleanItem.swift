@@ -5,9 +5,15 @@ public struct CleanItem: Identifiable, Equatable, Sendable {
     public enum Group: String, CaseIterable, Sendable { 
         case caches, projects
         /// Personal files, which go to the Trash instead of being deleted.
-        case files
+        case files, large
+        /// Left behind by apps in the temporary folder.
+        case temp
+        /// Rows of `silky apps --tsv`, which use the same format.
+        case apps
         /// Not cleanable: a folder that macOS keeps Silky out of.
         case blocked
+
+        public var goesToTrash: Bool { self == .files || self == .large }
     }
 
     public let path: String
@@ -34,7 +40,7 @@ public struct CleanItem: Identifiable, Equatable, Sendable {
 public struct CleanSummary: Equatable, Sendable {
     public var freedBytes: Int64 = 0
     public var removed = 0
-    /// Still takes up space until the Trash is emptied.
+    /// Went to the Trash, or would in a dry run. Takes up space until it's emptied.
     public var trashedBytes: Int64 = 0
     public var trashed = 0
     public var problems: [String] = []
@@ -44,7 +50,7 @@ public struct CleanSummary: Equatable, Sendable {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard f.count == 4 else { continue }
             let bytes = (Int64(f[1]) ?? 0) * 1024
-            if f[0] == "trashed" {
+            if f[0] == "trashed" || f[0] == "would-remove" {
                 trashed += 1
                 trashedBytes += bytes
                 continue

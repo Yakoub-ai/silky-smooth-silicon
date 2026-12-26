@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared helpers for the silky CLI. Compatible with macOS Bash 3.2.
 
-SILKY_VERSION="1.2.0"
+SILKY_VERSION="1.3.0"
 SILKY_DRY_RUN="${SILKY_DRY_RUN:-0}"
 SILKY_SUPPORT_DIR="${HOME}/Library/Application Support/Silky Smooth Silicon"
 SILKY_EXIT_CANCELLED=77
@@ -229,4 +229,35 @@ silky_human_gb_from_bytes() {
 silky_ram_mb() {
   _bytes="$(silky_sysctl_n hw.memsize || true)"
   echo $((${_bytes:-0} / 1024 / 1024))
+}
+
+# --- Trash ---
+
+silky_trash() {
+  if [ "${SILKY_TEST:-0}" = "1" ]; then
+    # The real call ignores HOME and would fill the tester's own Trash.
+    _dest="${HOME}/.Trash/$(basename "$1")"
+    while [ -e "$_dest" ]; do _dest="$_dest 2"; done
+    mkdir -p "${HOME}/.Trash" && mv "$1" "$_dest" 2>/dev/null
+    return
+  fi
+  "$OSASCRIPT_BIN" -l JavaScript - "$1" >/dev/null 2>&1 <<'JXA'
+function run(argv) {
+  ObjC.import("Foundation");
+  var url = $.NSURL.fileURLWithPath(argv[0]);
+  if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(url, null, null)) {
+    throw new Error("could not move to the Trash");
+  }
+}
+JXA
+}
+
+# silky_trash_row <path> <size in KB>: move to the Trash and print the result.
+silky_trash_row() {
+  if silky_trash "$1" && [ ! -e "$1" ]; then
+    printf 'trashed\t%s\t%s\t\n' "${2:-0}" "$1"
+  else
+    printf 'failed\t0\t%s\tmacOS did not allow it. Drag it to the Trash in Finder.\n' "$1"
+    return 1
+  fi
 }

@@ -18,8 +18,8 @@
 Silky is a free menu bar app for Macs with Apple Silicon (M1 and later) on macOS 14 or later.
 
 - **Longer battery life or full speed:** pick a mode for battery and another for the power adapter. Your Mac switches by itself.
-- **More free space:** find caches, old builds and forgotten downloads, and remove only what you choose.
-- **More free memory:** see which apps use the most, and quit them.
+- **More free space:** find caches, old builds, large files and forgotten downloads, and remove only what you choose. Uninstall apps with their leftovers, and get an alert when storage runs low.
+- **More free memory:** see which apps use the most, and quit the ones you haven't used for hours.
 - **Less background work:** check Spotlight, login items, visual effects and more.
 
 It includes a command line tool, `silky`, for the same jobs.
@@ -34,7 +34,7 @@ Open Terminal, paste this and press Return:
 curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main/install.sh | bash
 ```
 
-This downloads the latest release, checks it, puts the app in Applications, adds the `silky` command and starts the app. It asks whether you want to switch modes without a password, and whether to start at login. Run it again to update. You can [read the script](install.sh) first.
+This downloads the latest release, checks it, puts the app in Applications, adds the `silky` command and starts the app. It asks whether you want to switch modes without a password, and whether to start at login. When a new version is out, Silky tells you and updates with one click. You can [read the script](install.sh) first.
 
 **Remove it** in the app under Settings, or with `silky uninstall`. Both restore your power settings.
 
@@ -81,16 +81,19 @@ Silky opens a **Get Started** screen the first time. Each step is optional:
 1. Use the recommended power modes.
 2. Allow switching modes without a password.
 3. Open Silky when you log in.
-4. Free up space with Clean Up.
-5. Reduce background work with Tune-Up.
+4. Get alerts when storage runs low or a new version is out.
+5. Free up space with Clean Up.
+6. Reduce background work with Tune-Up.
 
 Silky asks for access only when a feature needs it, and never for Full Disk Access:
 
 | Access | Used for |
 | --- | --- |
 | Your password | Changing power modes, unless you allow it without one |
-| Documents | Finding old builds in your projects |
-| Downloads and Desktop | Finding old files, after you click **Look for Old Files** |
+| Documents, Downloads, Desktop | Finding old builds in your projects, and old and large files after you click **Look for Files** |
+| Finder | Emptying the Trash |
+| Notifications | Alerts, if you turn them on |
+| Other apps | Uninstalling an app |
 
 More in the [guide](docs/GUIDE.md#permissions).
 
@@ -110,10 +113,11 @@ macOS keeps separate settings for battery and power adapter, and switches betwee
 
 ### Clean Up
 
-Lists old files, old builds and caches with their sizes. You choose what goes, and nothing is removed until you confirm.
+Lists large files, old files, old builds, temporary files and caches with their sizes. You choose what goes, and nothing is removed until you confirm.
 
+- **Large files** are files of 500 MB or more in your home folder. They work the same way as old files.
 - **Old files** are items in Downloads and on the Desktop not used for 90 days, or 14 days for installers. They're never ticked for you, and they go to the Trash.
-- **Old builds and caches** are deleted permanently, because your tools and apps create them again.
+- **Old builds, temporary files and caches** are deleted permanently, because your tools and apps create them again.
 
 How it decides:
 
@@ -128,7 +132,11 @@ Clearing caches frees space. It doesn't make a Mac faster on its own, and the ne
 
 ### Memory
 
-Shows which apps use the most memory, counting their helper processes, with a Quit button that lets apps ask about unsaved work.
+Shows which apps use the most memory, counting their helper processes, with a Quit button that lets apps ask about unsaved work. Apps you haven't used for 4 hours can be quit together. Background programs have a Stop button.
+
+### Uninstall Apps
+
+Shows each app's size and when you last opened it. Uninstalling moves the app, its settings and its leftover files to the Trash.
 
 ### Tune-Up
 
@@ -148,7 +156,11 @@ silky mode auto                 # recommended modes
 silky mode battery              # change the power source in use now
 silky mode performance --source ac
 silky clean                     # list only
-silky clean --old-files         # also list old files in Downloads and Desktop
+silky clean --files             # also list old and large personal files
+silky trash --empty             # empty the Trash
+silky apps                      # installed apps, size and last use
+silky apps remove "/Applications/Name.app"
+silky update                    # install the latest version
 silky clean --recommended       # delete the ticked items
 silky spotlight                 # which project folders are indexed
 silky folders add ~/Work        # also look for old builds here
@@ -164,34 +176,12 @@ Add `--dry-run` to any command that changes something.
 
 - **Password-free switching** is optional. The rule allows six named `pmset` settings and the GPU memory limit, matched exactly, and is checked with `visudo` before it's installed. Without it, a mode change asks for your password once.
 - **Undo:** Silky saves your power settings before its first change. `silky reset` restores them.
-- **Privacy:** the app makes no network connections. Only the installer does, to download the release from GitHub.
+- **Privacy:** Silky connects only to GitHub: once a day to ask for the latest version number, and to download updates. It sends nothing about you or your Mac. You can turn the daily check off in Settings.
 - **Low overhead:** readings only update while the menu or window is open.
 
 ## Development
 
-```bash
-./tests/run.sh              # all tests, in parallel
-./tests/run.sh power clean  # some of them
-```
-
-Tests use stand-ins for `pmset`, `sudo` and other system commands, so they never change your Mac. On GitHub, each change is also installed, updated and removed on clean Apple Silicon virtual machines.
-
-The app only shows readings and buttons. Every change goes through the `silky` command inside it, so the app and Terminal always do the same thing, and one set of tests covers both.
-
-```text
-install.sh            Downloads and installs the latest release
-docs/                 The guide and screenshots
-cli/silky, cli/lib/   Everything that changes the Mac, also bundled in the app
-app/Sources/          SilkyCore (readings, parsing), the app, and SilkyChecks (tests)
-scripts/              install.sh, build-app.sh, package.sh, make-icon.swift
-tests/                Test files, stand-ins and sample Macs
-```
-
-### Make a release
-
-Set `SILKY_VERSION` in `cli/lib/common.sh`, add the version to [CHANGELOG.md](CHANGELOG.md), then push a tag such as `v1.2.0`. GitHub tests it, builds it and publishes the release.
-
-With a paid Apple Developer ID, `./scripts/package.sh` can also sign and notarize the app, so macOS doesn't block the disk image. The script explains the two settings it needs.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for how the code is organised, how to add a cache or a command, and how to make a release.
 
 ## License
 

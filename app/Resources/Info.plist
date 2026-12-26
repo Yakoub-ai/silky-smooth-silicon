@@ -25,11 +25,13 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Silky looks for old build folders in your projects. It never opens your documents.</string>
+	<string>Silky looks for old build folders in your projects, and for large files if you ask it to. It never reads what's in your documents.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Silky looks for old files you may no longer need, and for projects that sync with iCloud. You choose what goes to the Trash.</string>
+	<string>Silky looks for old and large files you may no longer need, and for projects that sync with iCloud. You choose what goes to the Trash.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Silky looks for old downloads you may no longer need. You choose what goes to the Trash.</string>
+	<string>Silky looks for old and large downloads you may no longer need. You choose what goes to the Trash.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Silky asks Finder to empty the Trash when you click Empty Trash.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Silky looks for old builds in the project folders you added.</string>
 	<key>LSMinimumSystemVersion</key>

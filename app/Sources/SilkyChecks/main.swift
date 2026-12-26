@@ -37,12 +37,20 @@ check("old files and blocked folders", personal.map(\.group) == [.files, .blocke
 check("spotlight", SpotlightFolder.parse("/a\tindexed\n/b\texcluded\n/c\tempty\n").map(\.isIndexed) == [true, false])
 
 let apps = AppMemory.group([
-    ("/Applications/Chrome.app/Contents/MacOS/Chrome", 100),
-    ("/Applications/Chrome.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper", 300),
-    ("/usr/local/bin/node", 200)
+    ("/Applications/Chrome.app/Contents/MacOS/Chrome", 100, 11, 1),
+    ("/Applications/Chrome.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper", 300, 12, 2),
+    ("/usr/local/bin/node", 200, 13, 0)
 ])
-check("helpers count towards their app", apps.first?.name == "Chrome" && apps.first?.bytes == 400 && apps.first?.processes == 2)
+check("helpers count towards their app", apps.first?.name == "Chrome" && apps.first?.bytes == 400 && apps.first?.processes.count == 2 && apps.first?.cpuSeconds == 3)
 check("background program", apps.last?.name == "node" && apps.last?.appPath == nil)
+
+check("only added background programs can be stopped", apps.last?.canStop == true && apps.first?.canStop == false
+    && AppMemory.group([("/usr/libexec/trustd", 1, 1, 0)]).first?.canStop == false)
+let day = Date(timeIntervalSince1970: 1_000_000)
+check("storage alert when low", StorageAlert.isDue(free: 5_000_000_000, last: nil, now: day))
+check("no alert with enough space", !StorageAlert.isDue(free: 50_000_000_000, last: nil, now: day))
+check("no alert twice a day", !StorageAlert.isDue(free: 5_000_000_000, last: day.addingTimeInterval(-3600), now: day))
+check("alert again the next day", StorageAlert.isDue(free: 5_000_000_000, last: day.addingTimeInterval(-90_000), now: day))
 
 // Live readings on the Mac that runs the tests.
 let now = Readings.current()
@@ -56,9 +64,18 @@ let big = await Command.run("/bin/sh", ["-c", "yes | head -c 300000 >&2; yes | h
 check("large output", big.output.utf8.count == 300_000 && big.errorOutput.utf8.count == 300_000)
 let echoed = await Command.run("/bin/cat", [], input: "héllo")
 check("input", echoed.output == "héllo")
+let sleeper = Process()
+sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+sleeper.arguments = ["30"]
+try? sleeper.run()
+AppMemory.group([("/not/sleep", 0, sleeper.processIdentifier, 0)]).first?.stop()
+check("a process that changed is not stopped", sleeper.isRunning)
+AppMemory.group([("/bin/sleep", 0, sleeper.processIdentifier, 0)]).first?.stop()
+sleeper.waitUntilExit()
+check("a process is stopped", sleeper.terminationReason == .uncaughtSignal)
 let missing = await Command.run("/no/such/program", [])
 check("missing program", !missing.succeeded)
 
-if CommandLine.arguments.contains("--print") { print(now); AppMemory.current().forEach { print($0.name, $0.bytes / 1_048_576, "MB") } }
+if CommandLine.arguments.contains("--print") { print(now); AppMemory.current().prefix(12).forEach { print($0.name, $0.bytes / 1_048_576, "MB") } }
 print(failures == 0 ? "Swift checks passed" : "\(failures) Swift checks failed")
 exit(failures == 0 ? 0 : 1)

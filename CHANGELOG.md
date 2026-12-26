@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- Updates: Silky tells you when a new version is out and installs it with one click. You can turn the daily check off.
+- Large files: lists files of 500 MB or more in your home folder.
+- Uninstall Apps: removes an app together with its settings and leftover files. Everything goes to the Trash.
+- Memory: lists apps you haven't used for 4 hours and quits them together. Background programs can be stopped too.
+- Alerts: a notification when less than 20 GB is free. Off until you turn it on.
+- Clean Up can empty the Trash, and finds old temporary files and more caches (VS Code, Slack, Discord, iPhone updates, AI models, pnpm).
+- On the command line, `silky clean --old-files` is now `silky clean --files`.
+
 ## 1.2.0
 
 - Clean Up finds old files: forgotten downloads, installers and Desktop items. You pick them yourself, and they go to the Trash.

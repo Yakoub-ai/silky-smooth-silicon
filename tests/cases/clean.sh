@@ -134,7 +134,7 @@ check "and so are they" test -f "$trick/node_modules/blob"
 # time that decides what is old can't be faked.
 D="$HOME/Downloads"
 days() { export SILKY_TEST_NOW="$(($(date +%s) + $1 * 86400))"; }
-old() { silky clean --tsv --old-files; }
+old() { silky clean --tsv --files; }
 mkdir -p "$D/holiday" "$D/repo/.git" "$HOME/Desktop"
 for f in "$D/setup.dmg" "$D/movie.mov" "$D/holiday/a.jpg" "$D/repo/x" "$D/sub.mov" "$HOME/Desktop/it's old.mov"; do
   dd if=/dev/zero of="$f" bs=1m count=2 2>/dev/null
@@ -155,7 +155,7 @@ assert_eq "links are not listed" "" "$(row "$D/link.mov")"
 assert_not_contains "nothing personal is listed unless asked" "$(silky clean --tsv)" "$D"
 export SILKY_MOCK_OPENED="$D/sub.mov|$(date -r $((SILKY_TEST_NOW - 86400)) '+%Y-%m-%d %H:%M:%S %z')"
 assert_not_contains "a file opened yesterday is not old" "$(old)" "sub.mov"
-silky clean --recommended --old-files >/dev/null
+silky clean --recommended --files >/dev/null
 check "--recommended leaves old files alone" test -f "$D/movie.mov"
 out="$(printf '%s\n' "$D/movie.mov" | silky clean --paths-from-stdin --dry-run)"
 check "dry run keeps old files" test -f "$D/movie.mov"
@@ -166,9 +166,45 @@ check "the file is in the Trash, not deleted" test -f "$HOME/.Trash/movie.mov"
 check "unchosen files stay" test -f "$D/setup.dmg"
 days 0; assert_contains "a file that is no longer old is refused" "$(printf '%s\n' "$D/setup.dmg" | silky clean --paths-from-stdin)" "skipped"
 
+# Large files, anywhere in the home folder.
+export SILKY_TEST_LARGE=3000000
+mkdir -p "$HOME/Movies/Trip" "$HOME/Movies/Show.app" "$HOME/.models" "$HOME/Library/Big"
+for f in Movies/Trip/film.mov Movies/Show.app/part Library/Big/data .models/m.bin Downloads/holiday/clip.mov; do
+  dd if=/dev/zero of="$HOME/$f" bs=1m count=4 2>/dev/null
+done
+days 0; scan="$(old)"
+film="$(cd -P "$HOME/Movies/Trip" && pwd)/film.mov"
+assert_eq "a large file is listed, whatever its age" "0 large" "$(field "$film" 3) $(field "$film" 4)"
+assert_contains "with its folder" "$(field "$film" 6)" "In ~/Movies/Trip"
+assert_eq "app, hidden and Library files are not" 2 "$(printf '%s\n' "$scan" | awk -F '\t' '$4 == "large"' | grep -c .)"
+days 100; assert_eq "a large file inside an old folder is listed once" "" "$(old | awk -F '\t' '$4 == "large"' | grep clip.mov)"
+days 0
+out="$(printf '%s\n' "$film" "$HOME/Library/Big/data" "$HOME/Movies/Show.app/part" | silky clean --paths-from-stdin)"
+assert_eq "only the listed file goes to the Trash" "1 2" "$(printf '%s\n' "$out" | grep -c '^trashed') $(printf '%s\n' "$out" | grep -c '^skipped')"
+check "large file is in the Trash" test -f "$HOME/.Trash/film.mov"
+unset SILKY_TEST_LARGE
+
+# Temporary files
+X="$(cd -P "$SILKY_TEST_TEMP" && pwd)"
+fill "$X/render cache"; fill "$X/com.apple.thing"; echo small >"$X/lock"; ln -s "$HOME/Documents" "$X/link"
+days 3; assert_eq "temporary files in recent use are not listed" "" "$(silky clean --tsv | grep "$X")"
+days 10; scan="$(silky clean --tsv)"
+assert_eq "old ones are recommended" "1 temp" "$(field "$X/render cache" 3) $(field "$X/render cache" 4)"
+assert_eq "small, linked and Apple's are not listed" 1 "$(printf '%s\n' "$scan" | grep -c "$X")"
+printf '%s\n' "$X/render cache" "$X/com.apple.thing" "$X" | silky clean --paths-from-stdin >/dev/null
+assert_eq "only the chosen one is deleted" "com.apple.thing link lock" "$(ls "$X" | tr '\n' ' ' | sed 's/ $//')"
+
+# Emptying the Trash. The mock never lets this reach the real Finder.
+clear_log
+check_not "needs --empty" silky trash
+silky trash --empty --dry-run >/dev/null; assert_eq "dry run doesn't call Finder" "" "$(log)"
+silky trash --empty >/dev/null; assert_contains "asks Finder" "$(log)" "empty trash"
+assert_contains "explains a refused permission" "$(SILKY_MOCK_FINDER_ERROR=-1743 silky trash --empty 2>&1)" "Automation"
+SILKY_MOCK_FINDER_ERROR=-128 silky trash --empty >/dev/null 2>&1; assert_eq "cancelling is not an error" 77 "$?"
+
 # Folders that macOS blocks are reported, not silently left out.
 chmod 300 "$D" "$C"
-scan="$(old)"; out="$(silky clean --old-files)"
+scan="$(old)"; out="$(silky clean --files)"
 assert_eq "blocked Downloads is reported" "blocked" "$(field "$D" 4)"
 assert_eq "blocked project folder is reported" "blocked" "$(field "$(cd -P "$C" && pwd)" 4)"
 assert_contains "and explained" "$out" "Files & Folders"

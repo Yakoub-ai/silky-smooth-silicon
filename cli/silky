@@ -28,24 +28,10 @@ if [ ! -d "$SILKY_LIB" ]; then
 fi
 
 # Libraries live next to the resolved script path, including symlink installs.
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/common.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/detect.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/power.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/status.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/audit.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/optimize.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/clean.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/spotlight.sh"
-# shellcheck disable=SC1091
-. "${SILKY_LIB}/setup.sh"
+for _lib in common detect power status audit optimize clean clean-builds clean-caches clean-files apps spotlight setup update; do
+  # shellcheck disable=SC1090
+  . "${SILKY_LIB}/${_lib}.sh"
+done
 
 if [ "${SILKY_TEST:-0}" != "1" ] && ! silky_is_apple_silicon; then
   silky_die "Silky Smooth Silicon needs a Mac with Apple Silicon."
@@ -60,7 +46,10 @@ Usage:
   silky status                     Power, memory and storage at a glance
   silky mode <mode> [options]      Switch power mode
   silky clean [--recommended]      List caches and old builds, or clean the safe ones
-  silky clean --old-files          Also list forgotten files in Downloads and Desktop
+  silky clean --files              Also list old and large personal files
+  silky trash --empty              Empty the Trash
+  silky apps                       List installed apps, their size and last use
+  silky apps remove APP            Move an app and its leftover files to the Trash
   silky spotlight [--open]         Show which project folders Spotlight indexes
   silky folders [add|remove DIR]   Folders to search for old builds
   silky gpu <50-90|default>        GPU memory limit, as a percentage of RAM
@@ -68,6 +57,7 @@ Usage:
   silky optimize [options]         Individual fixes; see silky optimize --help
   silky permissions [install|remove]  Switch modes without a password
   silky reset                      Restore your original power settings
+  silky update [--check]           Install the latest version from GitHub
   silky uninstall                  Remove everything Silky installed
   silky version
 
@@ -83,10 +73,10 @@ Mode options:
   --source S    current (default), battery, ac or all
   --vram-pct N  Also raise the GPU memory limit, for local AI models
   --dry-run     Show what would change. Also works with clean, gpu, reset,
-                optimize, permissions and uninstall.
+                optimize, permissions, trash, apps remove and uninstall.
 
 Nothing is changed or deleted by status, clean (without --recommended),
-spotlight or audit.
+spotlight, apps (without remove) or audit.
 EOF
 }
 
@@ -107,6 +97,9 @@ case "$_cmd" in
   mode) silky_mode "$@" ;;
   status) silky_status ;;
   clean) silky_clean "$@" ;;
+  trash) silky_empty_trash "$@" ;;
+  apps) silky_apps "$@" ;;
+  update) silky_update "$@" ;;
   spotlight) silky_spotlight "$@" ;;
   folders) silky_roots "$@" ;;
   gpu) silky_gpu "$@" ;;
