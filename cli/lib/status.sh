@@ -3,8 +3,8 @@
 
 silky_status_profile() {
   if silky_supports_powermode_key; then _key=powermode; else _key=lowpowermode; fi
-  printf '%-13s%s %s  sleep %s  powernap %s\n' "$1" "$_key" \
-    "$(silky_profile_value "$2" "$_key")" \
+  _value="$(silky_profile_value "$2" "$_key")"
+  printf '%-13s%s %s  sleep %s  powernap %s\n' "$1" "$_key" "${_value:-unavailable}" \
     "$(silky_profile_value "$2" sleep)" \
     "$(silky_profile_value "$2" powernap)"
 }

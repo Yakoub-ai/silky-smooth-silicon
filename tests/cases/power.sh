@@ -91,6 +91,9 @@ silky mode balanced --source all >/dev/null
 assert_not_contains "mini never gets battery writes" "$(log)" "pmset -b"
 check_not "mini rejects --source battery" silky mode battery --source battery
 assert_contains "mini status" "$(silky status)" "No battery"
+set_state AC_LOWPOWERMODE ""
+assert_contains "a missing Low Power setting is named" "$(silky status)" "lowpowermode unavailable"
+set_state AC_LOWPOWERMODE 0
 teardown_fixture
 
 # --- One prompt at most ---
