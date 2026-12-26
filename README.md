@@ -38,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main
 
 This downloads the latest release, checks it, puts the app in Applications, adds the `silky` command and starts the app. It asks whether you want to switch modes without a password, and whether to start at login. When a new version is out, Silky tells you and updates with one click. You can [read the script](install.sh) first.
 
-You need a Mac with an M1 chip or later. Every release is tested on macOS 15 and 26.
+You need a Mac with an M1 chip or later. Every release is tested on macOS 15 and 26. It's built for macOS 14 too, but not tested there.
 
 **Remove it** in the app under Settings, or with `silky uninstall`. Both restore your power settings.
 

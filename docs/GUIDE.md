@@ -13,7 +13,7 @@ How to install Silky, set it up, and what each part does. For a short overview, 
 
 ## Before you start
 
-You need a Mac with Apple Silicon and macOS 14 or later. Every release is tested on macOS 15 and 26. To check, open the Apple menu and choose **About This Mac**. "Chip" should say Apple M1 or later. If it says "Processor: Intel", Silky won't run.
+You need a Mac with Apple Silicon and macOS 14 or later. Every release is tested on macOS 15 and 26. It's built for macOS 14 too, but not tested there. To check, open the Apple menu and choose **About This Mac**. "Chip" should say Apple M1 or later. If it says "Processor: Intel", Silky won't run.
 
 You don't need any developer tools.
 
