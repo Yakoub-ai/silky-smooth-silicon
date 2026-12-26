@@ -7,7 +7,7 @@ out="$(mktemp -d "${TMPDIR:-/tmp}/silky-run.XXXXXX")"
 trap 'rm -rf "$out"' EXIT
 
 if [ "$#" -eq 0 ]; then
-  set -- $(for f in cases/*.sh; do basename "$f" .sh; done)
+  for f in cases/*.sh; do set -- "$@" "$(basename "$f" .sh)"; done
 fi
 for name in "$@"; do
   /bin/bash "cases/$name.sh" >"$out/$name" 2>&1 &

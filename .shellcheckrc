@@ -1,0 +1,3 @@
+shell=bash
+# The files in cli/lib are loaded together, so a variable set in one is often used in another.
+disable=SC2034

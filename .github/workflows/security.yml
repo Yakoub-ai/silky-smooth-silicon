@@ -1,0 +1,40 @@
+name: Security
+
+# Looks for vulnerabilities in the app and in these workflows every Monday.
+# Results: the repository's Security tab, under Code scanning.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: swift
+            os: macos-15
+          - language: actions
+            os: ubuntu-latest
+    name: codeql (${{ matrix.language }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'swift' && 'manual' || 'none' }}
+          queries: security-extended
+      - if: matrix.language == 'swift'
+        run: swift build --package-path app
+      - uses: github/codeql-action/analyze@v4

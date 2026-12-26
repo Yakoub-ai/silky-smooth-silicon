@@ -68,13 +68,31 @@ swift build --package-path app
 SILKY_CLI="$PWD/cli/silky" app/.build/debug/SilkySmoothSilicon --render /some/folder
 ```
 
+`tests/lint.sh` checks the shell scripts with ShellCheck (`brew install shellcheck`).
+
+## What runs on GitHub
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| Tests | A change to the code, on `main` or in a pull request | Checks the scripts on Linux, then tests, builds and installs on macOS 15 and 26 |
+| Release | A `v*` tag | Builds and publishes a commit that already passed Tests, then runs Install check |
+| Install check | After a release, or by hand | Installs the published release on a clean Mac with the line from the README |
+| Security | Every Monday, or by hand | Looks for vulnerabilities in the app and the workflows with CodeQL. Results are in the Security tab |
+
+Mac runners are slow to get, so they're used sparingly: changes to the documentation start nothing, a newer push cancels the run it replaces, and a commit is tested only once.
+
+The app has no outside packages. Dependabot checks the GitHub Actions used here every week. The workflows use only actions made by GitHub, by version tag (`@v7`), because Dependabot sends no vulnerability alerts for actions pinned to a commit.
+
+GitHub pauses weekly workflows in a public repository after 60 days without activity. If that happens, turn Security back on in the Actions tab.
+
 ## Make a release
 
 1. Set `SILKY_VERSION` in `cli/lib/common.sh`. It's the only place the version is written.
 2. Add a section with the same number to `CHANGELOG.md`. It becomes the release notes.
-3. Commit, then push a tag: `git tag v1.4.0 && git push origin main v1.4.0`.
+3. Commit and push to `main`, then wait for Tests to pass.
+4. Push a tag for the same commit: `git tag v1.4.0 && git push origin v1.4.0`.
 
-GitHub tests it, builds it and publishes it. Installed copies notice within a day.
+GitHub builds and publishes it, then installs it on a clean Mac as a last check. If you pushed the tag too early, re-run Release once Tests has passed. Installed copies notice within a day.
 
 Updates are only as safe as the GitHub account: the checksum catches damaged downloads, not a release published by someone else. Use two-factor authentication on every account that can push here. Signing with an Apple Developer ID would let Silky also check who made an update.
 

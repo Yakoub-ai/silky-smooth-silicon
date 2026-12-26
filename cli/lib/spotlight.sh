@@ -21,9 +21,8 @@ silky_spotlight_status() {
 silky_spotlight_rows() {
   {
     silky_project_roots
-    for _d in "${HOME}/Library/Developer/Xcode/DerivedData"; do
-      if [ -d "$_d" ]; then printf '%s\n' "$_d"; fi
-    done
+    _d="${HOME}/Library/Developer/Xcode/DerivedData"
+    if [ -d "$_d" ]; then printf '%s\n' "$_d"; fi
   } | while IFS= read -r _dir; do
     printf '%s\t%s\n' "$_dir" "$(silky_spotlight_status "$_dir")"
   done

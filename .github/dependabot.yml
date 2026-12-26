@@ -1,0 +1,12 @@
+# The app has no outside packages. This keeps the GitHub Actions used here up to date, in one pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

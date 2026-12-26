@@ -1,6 +1,7 @@
 name: Install check
 
-# Runs the public install line from the README. Start it by hand at any time.
+# Runs the public install line from the README after each release, or when started by hand.
+# Releases are built on macOS 26, so checking on 15 also shows that they still work on an older one.
 on:
   workflow_dispatch:
   workflow_call:
@@ -10,11 +11,7 @@ permissions:
 
 jobs:
   install:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
       - name: Install
@@ -28,8 +25,9 @@ jobs:
         run: screencapture -x "$RUNNER_TEMP/first-screen.png"
       - uses: actions/upload-artifact@v7
         with:
-          name: first-screen-${{ matrix.os }}
+          name: first-screen
           path: ${{ runner.temp }}/first-screen.png
+          retention-days: 7
       - name: Every command that only reads
         run: |
           for command in version help status capabilities clean "clean --files" apps folders spotlight audit "permissions status" "update --check"; do

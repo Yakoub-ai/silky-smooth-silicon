@@ -1,0 +1,57 @@
+name: Release
+
+# Pushing a tag such as v1.4.0 publishes a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # The commit was already tested on main, so this looks up the result instead of testing it again.
+  ready:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the version
+        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^SILKY_VERSION="\(.*\)"/\1/p' cli/lib/common.sh)"
+      - name: Check that this commit passed the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed="$(gh run list --workflow tests.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::Tests hasn't passed on this commit. Once it has, re-run this workflow."
+            exit 1
+          fi
+
+  publish:
+    needs: ready
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ./scripts/package.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md >notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Silky Smooth Silicon $version" --notes-file notes.md \
+            "dist/Silky-Smooth-Silicon-$version.dmg" dist/Silky-Smooth-Silicon.zip dist/Silky-Smooth-Silicon.zip.sha256 dist/version.txt
+
+  published:
+    needs: publish
+    uses: ./.github/workflows/install-check.yml

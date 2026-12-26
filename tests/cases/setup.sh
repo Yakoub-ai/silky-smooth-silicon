@@ -3,7 +3,6 @@ VERSION="$(sed -n 's/^SILKY_VERSION="\(.*\)"/\1/p' "$ROOT/cli/lib/common.sh")"
 
 # --- Password-free rule ---
 setup_fixture macbook-pro-max
-me="$(id -un)"
 F="$SILKY_SUDOERS_DIR/silky-smooth-silicon"
 out="$(silky permissions install --dry-run)"
 assert_contains "real visudo accepts the rule" "$out" "accepted"

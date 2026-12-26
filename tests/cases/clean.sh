@@ -153,7 +153,8 @@ assert_eq "old files are never recommended" "" "$(printf '%s\n' "$scan" | awk -F
 assert_eq "git projects are not listed" "" "$(row "$D/repo")"
 assert_eq "links are not listed" "" "$(row "$D/link.mov")"
 assert_not_contains "nothing personal is listed unless asked" "$(silky clean --tsv)" "$D"
-export SILKY_MOCK_OPENED="$D/sub.mov|$(date -r $((SILKY_TEST_NOW - 86400)) '+%Y-%m-%d %H:%M:%S %z')"
+SILKY_MOCK_OPENED="$D/sub.mov|$(date -r $((SILKY_TEST_NOW - 86400)) '+%Y-%m-%d %H:%M:%S %z')"
+export SILKY_MOCK_OPENED
 assert_not_contains "a file opened yesterday is not old" "$(old)" "sub.mov"
 silky clean --recommended --files >/dev/null
 check "--recommended leaves old files alone" test -f "$D/movie.mov"
