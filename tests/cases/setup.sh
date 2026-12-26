@@ -11,7 +11,13 @@ assert_not_contains "the rule has no wildcard" "$out" "*"
 for bad in 'x ALL=(ALL) NOPASSWD: ALL #' '' root ALL '-x' 'no-such-user-here'; do
   check_not "refuses user name [$bad]" silky permissions install --user "$bad"
 done
-silky permissions install >/dev/null; assert_eq "installs through one admin prompt" 0 "$?"
+clear_log
+silky permissions install </dev/null >/dev/null; assert_eq "installs with sudo when it needs no password" 0 "$?"
+check "that installs the rule" test -f "$F"
+assert_not_contains "and opens no prompt, which could wait forever" "$(log)" "osascript"
+rm -f "$F"; clear_log
+SILKY_MOCK_SUDO_OK=0 silky permissions install </dev/null >/dev/null; assert_eq "otherwise installs through an admin prompt" 0 "$?"
+assert_eq "one admin prompt" 1 "$(log | grep -c '^osascript')"
 check "rule file exists" test -f "$F"
 assert_eq "rule file is read-only" 440 "$(stat -f %Lp "$F")"
 assert_contains "the rule survives quoting" "$(cat "$F")" '^iogpu\.wired_limit_mb=[0-9]{1,7}$'

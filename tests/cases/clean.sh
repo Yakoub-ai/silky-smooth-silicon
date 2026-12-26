@@ -113,6 +113,23 @@ check_not "home can't be a project folder" silky folders add "$HOME"
 check_not "/ can't be a project folder" silky folders add /
 check_not "Library can't be a project folder" silky folders add "$HOME/Library/Caches"
 
+# A tab or line break in a folder name must not point at another folder.
+T="$(printf '\t')"
+fill "$C/victim/work"; age "$C/victim"
+trick="$C/victim${T}1${T}projects${T}x"
+fill "$trick/node_modules"; touch "$trick/package.json" "$trick/yarn.lock"; age "$trick"
+broken="$C/victim
+2"
+fill "$broken/node_modules"; touch "$broken/package.json" "$broken/yarn.lock"; age "$broken"
+fill "$HOME/Library/Caches/BigApp${T}1" 60
+scan="$(silky clean --tsv)"
+assert_not_contains "names with tabs or line breaks are never listed" "$scan" "victim"
+assert_eq "nor are such caches" 0 "$(field "$HOME/Library/Caches/BigApp" 3 | grep -c 1)"
+printf '%s\n' "$C/victim" | silky clean --paths-from-stdin >/dev/null
+silky clean --recommended >/dev/null 2>&1
+check "the folder they imitate is untouched" test -f "$C/victim/work/blob"
+check "and so are they" test -f "$trick/node_modules/blob"
+
 # Spotlight
 export SILKY_MOCK_INDEXED="$C"
 assert_contains "indexed folder is reported" "$(silky spotlight)" "indexed   $C"

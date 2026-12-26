@@ -30,9 +30,12 @@ silky_permissions_status() {
 }
 
 # Run a root shell script: sudo in a terminal, one admin prompt in the app.
+# If sudo needs no password, neither is used, so nothing waits for an answer.
 silky_root_script() {
   if [ "$(id -u)" = "0" ]; then
     /bin/sh -c "$1"
+  elif "$SUDO_BIN" -n /usr/bin/true >/dev/null 2>&1; then
+    "$SUDO_BIN" -n /bin/sh -c "$1"
   elif [ -t 0 ] && [ -t 1 ]; then
     "$SUDO_BIN" /bin/sh -c "$1"
   else

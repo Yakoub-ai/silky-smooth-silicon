@@ -9,8 +9,16 @@
 SILKY_ROOTS_FILE="${SILKY_SUPPORT_DIR}/project-folders.txt"
 SILKY_IDLE_DAYS=14
 SILKY_TAB="$(printf '\t')"
+SILKY_NEWLINE="
+"
 
 SILKY_BUILD_NAMES="node_modules .build .next .nuxt .turbo .svelte-kit .angular .parcel-cache target build dist .venv venv"
+
+# Rows are split on tabs and line breaks, so a path containing one could be
+# read as a different, shorter path. Such folders are never listed.
+silky_plain_path() {
+  case "$1" in *"$SILKY_TAB"*|*"$SILKY_NEWLINE"*) return 1 ;; esac
+}
 
 silky_running() {
   pgrep -x "$1" >/dev/null 2>&1
@@ -150,7 +158,9 @@ silky_find_builds() {
     done
     shift # leading -o
     find "$_root" -mindepth 1 -maxdepth 7 \( -name .git -o -name Library -o -name '*.app' -o -name '*.photoslibrary' \) -prune \
-      -o -type d \( "$@" \) -prune -print 2>/dev/null || true
+      -o -type d \( "$@" \) -prune -print0 2>/dev/null || true
+  done | while IFS= read -r -d '' _found; do
+    if silky_plain_path "$_found"; then printf '%s\n' "$_found"; fi
   done | sort -u
 }
 
@@ -158,7 +168,7 @@ silky_find_builds() {
 
 # silky_cache <path> <recommended> <title> <note> [process that must be closed]
 silky_cache() {
-  [ -d "$1" ] && [ ! -L "$1" ] || return 0
+  [ -d "$1" ] && [ ! -L "$1" ] && silky_plain_path "$1" || return 0
   [ -n "$(ls -A "$1" 2>/dev/null | head -n 1)" ] || return 0
   _blocker=""
   if [ -n "${5:-}" ] && silky_running "$5"; then _blocker="$5"; fi
@@ -263,6 +273,12 @@ silky_clean_apply() {
       printf 'skipped\t0\t%s\tNot a cleanable item\n' "$_want"
       continue
     fi
+    _group="$(printf '%s\n' "$_row" | cut -f3)"
+    # Build folders are deleted whole, so check the name once more.
+    case "$_group: $SILKY_BUILD_NAMES " in
+      caches:*|projects:*" $(basename "$_want") "*) ;;
+      *) printf 'skipped\t0\t%s\tNot a cleanable item\n' "$_want"; continue ;;
+    esac
     _block="$(printf '%s\n' "$_row" | cut -f6)"
     if [ -n "$_block" ]; then
       printf 'skipped\t0\t%s\tQuit %s first\n' "$_want" "$_block"
@@ -273,7 +289,7 @@ silky_clean_apply() {
       printf 'would-remove\t%s\t%s\t\n' "${_before:-0}" "$_want"
       continue
     fi
-    if [ "$(printf '%s\n' "$_row" | cut -f3)" = "caches" ]; then
+    if [ "$_group" = "caches" ]; then
       # Keep the cache folder itself; some apps expect it to exist.
       find "$_want" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
       _left="$(ls -A "$_want" 2>/dev/null | head -n 1)"

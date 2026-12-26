@@ -24,6 +24,7 @@ jobs:
       - name: Build the release files
         run: ./scripts/package.sh
       - name: Install on this Mac with the one-command installer
+        timeout-minutes: 3
         env:
           SILKY_DOWNLOAD_URL: file://${{ github.workspace }}/dist
         run: |
@@ -35,6 +36,7 @@ jobs:
           test "$(~/.local/bin/silky permissions status)" = on
           cat install.sh | bash -s -- --check
       - name: Update over a running copy
+        timeout-minutes: 3
         env:
           SILKY_DOWNLOAD_URL: file://${{ github.workspace }}/dist
         run: |
@@ -43,6 +45,7 @@ jobs:
           sleep 5
           test "$(pgrep -x SilkySmoothSilicon)" != "$before"
       - name: Uninstall
+        timeout-minutes: 3
         run: |
           ~/.local/bin/silky uninstall --yes
           test ! -e "/Applications/Silky Smooth Silicon.app"
