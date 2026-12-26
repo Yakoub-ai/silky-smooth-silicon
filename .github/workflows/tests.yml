@@ -105,3 +105,8 @@ jobs:
           awk -v v="$version" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md >notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Silky Smooth Silicon $version" --notes-file notes.md \
             "dist/Silky-Smooth-Silicon-$version.dmg" dist/Silky-Smooth-Silicon.zip dist/Silky-Smooth-Silicon.zip.sha256 dist/version.txt
+
+  # Installs the release exactly as the README says, on Macs that never had it.
+  published:
+    needs: release
+    uses: ./.github/workflows/install-check.yml

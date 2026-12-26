@@ -13,7 +13,7 @@ How to install Silky, set it up, and what each part does. For a short overview, 
 
 ## Before you start
 
-You need a Mac with Apple Silicon and macOS 14 or later. To check, open the Apple menu and choose **About This Mac**. "Chip" should say Apple M1 or later. If it says "Processor: Intel", Silky won't run.
+You need a Mac with Apple Silicon and macOS 14 or later. Every release is tested on macOS 15 and 26. To check, open the Apple menu and choose **About This Mac**. "Chip" should say Apple M1 or later. If it says "Processor: Intel", Silky won't run.
 
 You don't need any developer tools.
 
@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main
 
 If the installer says the `silky` command isn't in your path, it also prints one line to run. You only need that to use Silky in Terminal; the app works without it.
 
-You can also install from the disk image or build from source. Both are in the [README](../README.md#install).
+You can also install from the disk image, which doesn't include the `silky` command, or build from source. Both are in the [README](../README.md#install).
 
 ## Set up, step by step
 
@@ -49,7 +49,7 @@ The Get Started screen lists these steps. Do the ones you want, in any order.
 
 1. **Use the recommended power modes.** Low Power Mode on battery, full speed when plugged in. macOS switches between them itself.
 2. **Switch modes without a password.** Without this, every change asks for your password.
-3. **Open Silky when you log in.** If macOS asks, turn on Silky under System Settings, General, Login Items.
+3. **Open Silky when you log in.** If macOS asks, turn on Silky under System Settings, General, Login Items & Extensions.
 4. **Get alerts.** A notification when less than 20 GB is free, or when a new version is out. macOS asks you to allow notifications.
 5. **Free up space.** Opens Clean Up. Check the list, untick what you want to keep, click **Clean** and confirm.
 6. **Reduce background work.** Opens Tune-Up. Go through the orange items first.
@@ -92,7 +92,9 @@ Click the icon to switch modes, see memory and storage, and turn on Keep Awake.
 
 On a laptop, you choose one mode for battery and one for the power adapter. On a desktop Mac there is one row, and Battery is called Low Power.
 
-**Keep Awake** stops the Mac from sleeping during a long task. It pauses on battery, so it can't drain it.
+**Keep Awake** stops the Mac from sleeping during a long task. The display can still turn off. It pauses on battery, so it can't drain it.
+
+Memory and Storage show how full each one is. The bar turns yellow, then red, when there's little left. If the Mac gets hot, the menu says so.
 
 ### Clean Up
 
@@ -131,13 +133,23 @@ A read-only health check as text, handy when asking someone for help. It can inc
 
 ### Settings
 
-Opening at login, the password-free rule, alerts, updates, the GPU memory limit, which folders are searched, restoring your power settings, and uninstalling.
+| Setting | What it does |
+| --- | --- |
+| Open at login | Starts Silky with your Mac |
+| Switch modes without a password | Adds a rule for six power settings and the GPU memory limit, and nothing else. Turn it off to remove the rule |
+| Alerts | Notifies you, at most once a day, when less than 20 GB is free, and when a new version is out |
+| Check for updates every day | Asks GitHub for the latest version number |
+| GPU memory limit | Lets the graphics chip use more of the memory, for large AI models. Leaves less for apps, and goes back to normal when you restart. Leave it on the default if you're not sure |
+| Look for old and large files | Turns that part of Clean Up on or off |
+| Project folders | Where Clean Up looks for old builds. Common places such as `~/Code`, `~/Developer` and `~/Documents/GitHub` are included |
+| Restore | Puts your power settings back to how they were before Silky |
+| Uninstall… | Removes Silky and everything it added |
 
 ## What Clean Up removes
 
 Nothing is removed until you click **Clean** and confirm.
 
-<img src="clean-up.png" width="560" alt="The Clean Up screen with old files, old builds and caches">
+<img src="clean-up.png" width="560" alt="The Clean Up screen with large files, old files, old builds and caches">
 
 | Group | What it lists | Ticked for you | What happens |
 | --- | --- | --- | --- |
@@ -155,8 +167,8 @@ Good to know:
 - Large files inside apps, photo libraries, hidden folders and Library aren't listed, because removing them could break something.
 - For old files, Silky looks only at the top level of Downloads and Desktop. A folder counts as old when nothing inside it changed.
 - Folders with a git project in them are never listed as old files.
-- Browser and Xcode caches can only be cleaned while the app is closed.
-- Never listed: Apple's own caches, files tracked by git, and JetBrains and Android Studio caches, which hold your file history.
+- Caches of browsers, Xcode, VS Code, Slack and Discord can only be cleaned while the app is closed.
+- Never listed: Apple's own caches, build folders with files that git tracks, and JetBrains and Android Studio caches, which hold your file history.
 - Clearing caches frees space. It doesn't make the Mac faster on its own, and apps may be slower the first time you open them again.
 
 To search another folder for old builds, click **Settings**, then **Add Folder…**.

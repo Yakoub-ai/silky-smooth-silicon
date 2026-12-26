@@ -26,6 +26,8 @@ It includes a command line tool, `silky`, for the same jobs.
 
 **New here?** The [guide](docs/GUIDE.md) covers installing, setting up, permissions, every screen and fixing problems.
 
+[Install](#install) · [Set up](#set-up) · [What it does](#what-it-does) · [Command line](#command-line) · [Safety](#safety) · [Development](#development)
+
 ## Install
 
 Open Terminal, paste this and press Return:
@@ -35,6 +37,8 @@ curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main
 ```
 
 This downloads the latest release, checks it, puts the app in Applications, adds the `silky` command and starts the app. It asks whether you want to switch modes without a password, and whether to start at login. When a new version is out, Silky tells you and updates with one click. You can [read the script](install.sh) first.
+
+You need a Mac with an M1 chip or later. Every release is tested on macOS 15 and 26.
 
 **Remove it** in the app under Settings, or with `silky uninstall`. Both restore your power settings.
 
@@ -56,6 +60,8 @@ If your account can't write to `/Applications`, the app goes in `~/Applications`
 <summary>Install from the disk image instead</summary>
 
 Download the `.dmg` from [Releases](https://github.com/Yakoub-ai/silky-smooth-silicon/releases/latest), open it and drag Silky to Applications. The app isn't notarized by Apple, so macOS blocks it the first time. To allow it, open System Settings, then Privacy & Security, and click Open Anyway.
+
+This installs only the app, not the `silky` command for Terminal.
 
 </details>
 
@@ -115,18 +121,19 @@ macOS keeps separate settings for battery and power adapter, and switches betwee
 
 Lists large files, old files, old builds, temporary files and caches with their sizes. You choose what goes, and nothing is removed until you confirm.
 
-- **Large files** are files of 500 MB or more in your home folder. They work the same way as old files.
-- **Old files** are items in Downloads and on the Desktop not used for 90 days, or 14 days for installers. They're never ticked for you, and they go to the Trash.
+- **Large files** are files of 500 MB or more in your home folder.
+- **Old files** are items in Downloads and on the Desktop not used for 90 days, or 14 days for installers.
+- Large and old files are never ticked for you, and they go to the Trash.
 - **Old builds, temporary files and caches** are deleted permanently, because your tools and apps create them again.
 
 How it decides:
 
-- A build folder is listed only if the project file that recreates it is next to it. Files tracked by git are never listed.
+- A build folder is listed only if the project file that recreates it is next to it, and never if git tracks files in it.
 - `build`, `dist` and `target` are listed only when git ignores them.
 - Projects used in the last 14 days start unticked, and so do Python environments and app caches Silky doesn't recognise.
 - Skipped completely: Apple's own caches, and JetBrains and Android Studio caches, which hold your local file history.
 
-<img src="docs/clean-up.png" width="560" alt="The Clean Up screen, listing old files, old builds and caches with sizes and checkboxes">
+<img src="docs/clean-up.png" width="560" alt="The Clean Up screen, listing large files, old files, old builds and caches with sizes and checkboxes">
 
 Clearing caches frees space. It doesn't make a Mac faster on its own, and the next build or download takes longer, so do it when you need the room.
 
@@ -155,22 +162,27 @@ silky status                    # power, memory and storage
 silky mode auto                 # recommended modes
 silky mode battery              # change the power source in use now
 silky mode performance --source ac
-silky clean                     # list only
+silky gpu 80                    # let the GPU use 80% of memory, until restart
+silky reset                     # restore your power settings
+
+silky clean                     # list builds and caches
 silky clean --files             # also list old and large personal files
+silky clean --recommended       # delete the ticked items
+silky folders add ~/Work        # also look for old builds here
 silky trash --empty             # empty the Trash
 silky apps                      # installed apps, size and last use
 silky apps remove "/Applications/Name.app"
-silky update                    # install the latest version
-silky clean --recommended       # delete the ticked items
-silky spotlight                 # which project folders are indexed
-silky folders add ~/Work        # also look for old builds here
-silky gpu 80                    # let the GPU use 80% of memory, until restart
+
 silky audit                     # read-only health check
-silky reset                     # restore your power settings
+silky spotlight                 # which project folders are indexed
+silky optimize --help           # individual fixes
+silky permissions install       # switch modes without a password
+silky update                    # install the latest version
+silky uninstall                 # remove Silky
 silky help
 ```
 
-Add `--dry-run` to any command that changes something.
+To see what a command would change without changing it, add `--dry-run`. It works with `mode`, `gpu`, `reset`, `clean`, `trash`, `apps remove`, `optimize`, `permissions` and `uninstall`.
 
 ## Safety
 
