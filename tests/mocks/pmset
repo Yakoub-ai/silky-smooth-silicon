@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# Mock pmset driven by SILKY_FIXTURE_DIR and a mutable state file.
+set -eu
+
+STATE="${SILKY_PMSET_STATE:?SILKY_PMSET_STATE is required}"
+LOG="${SILKY_CMD_LOG:-/dev/null}"
+
+# shellcheck disable=SC1090
+. "$STATE"
+
+printf 'pmset' >>"$LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >>"$LOG"
+done
+printf '\n' >>"$LOG"
+
+print_cap() {
+  echo "Capabilities for ${POWER_SOURCE}:"
+  echo " displaysleep"
+  echo " disksleep"
+  echo " sleep"
+  echo " womp"
+  echo " standby"
+  echo " powernap"
+  if [ "${POWER_SOURCE}" = "Battery Power" ]; then echo " lessbright"; fi
+  echo " ttyskeepawake"
+  echo " hibernatemode"
+  echo " tcpkeepalive"
+  if [ "${HAS_HIGH_POWER}" = "1" ]; then
+    echo " lowpowermode"
+    echo " highpowermode"
+  else
+    echo " lowpowermode"
+  fi
+}
+
+print_profile() {
+  local title="$1"
+  local prefix="$2"
+  local mode_var low_var nap_var sleep_var bright_var womp_var
+  eval "mode_var=\${${prefix}_POWERMODE:-}"
+  eval "low_var=\${${prefix}_LOWPOWERMODE:-}"
+  eval "nap_var=\${${prefix}_POWERNAP:-}"
+  eval "sleep_var=\${${prefix}_SLEEP:-}"
+  eval "bright_var=\${${prefix}_LESSBRIGHT:-0}"
+  eval "womp_var=\${${prefix}_WOMP:-0}"
+
+  echo "${title}:"
+  echo " Sleep On Power Button 1"
+  if [ "${HAS_POWERMODE}" = "1" ]; then
+    printf ' powermode            %s\n' "$mode_var"
+  else
+    printf ' lowpowermode         %s\n' "$low_var"
+  fi
+  echo " standby              1"
+  printf ' powernap             %s\n' "$nap_var"
+  # Real Macs only have this key in the battery profile.
+  if [ "$prefix" = "BATTERY" ]; then printf ' lessbright           %s\n' "$bright_var"; fi
+  printf ' womp                 %s\n' "$womp_var"
+  printf ' sleep                %s\n' "$sleep_var"
+  echo " displaysleep         10"
+  echo " disksleep            10"
+}
+
+print_custom() {
+  if [ "${HAS_BATTERY}" = "1" ]; then
+    print_profile "Battery Power" "BATTERY"
+  fi
+  print_profile "AC Power" "AC"
+}
+
+print_batt() {
+  echo "Now drawing from '${POWER_SOURCE}'"
+  if [ "${HAS_BATTERY}" = "1" ]; then
+    echo " -InternalBattery-0 (id=424242)	${BATTERY_PERCENT}%; discharging; 4:12 remaining present: true"
+  fi
+}
+
+print_live() {
+  if [ "${POWER_SOURCE}" = "Battery Power" ] && [ "${HAS_BATTERY}" = "1" ]; then
+    print_profile "Battery Power" "BATTERY"
+  else
+    print_profile "AC Power" "AC"
+  fi
+}
+
+save_state() {
+  cat >"$STATE" <<EOF
+HAS_BATTERY=${HAS_BATTERY}
+HAS_HIGH_POWER=${HAS_HIGH_POWER}
+HAS_POWERMODE=${HAS_POWERMODE}
+POWER_SOURCE="${POWER_SOURCE}"
+BATTERY_PERCENT=${BATTERY_PERCENT}
+HW_MODEL="${HW_MODEL}"
+CPU_BRAND="${CPU_BRAND}"
+MEMSIZE_BYTES=${MEMSIZE_BYTES}
+GPU_WIRED_LIMIT_MB=${GPU_WIRED_LIMIT_MB}
+SSD_FREE_GB=${SSD_FREE_GB}
+SWAP_USED_MB=${SWAP_USED_MB}
+SWAP_TOTAL_MB=${SWAP_TOTAL_MB}
+MEMORY_FREE_PCT=${MEMORY_FREE_PCT}
+REDUCE_TRANSPARENCY=${REDUCE_TRANSPARENCY}
+REDUCE_MOTION=${REDUCE_MOTION}
+BATTERY_POWERMODE=${BATTERY_POWERMODE}
+AC_POWERMODE=${AC_POWERMODE}
+BATTERY_LOWPOWERMODE=${BATTERY_LOWPOWERMODE}
+AC_LOWPOWERMODE=${AC_LOWPOWERMODE}
+BATTERY_POWERNAP=${BATTERY_POWERNAP}
+AC_POWERNAP=${AC_POWERNAP}
+BATTERY_LESSBRIGHT=${BATTERY_LESSBRIGHT}
+AC_LESSBRIGHT=${AC_LESSBRIGHT:-0}
+BATTERY_SLEEP=${BATTERY_SLEEP}
+AC_SLEEP=${AC_SLEEP}
+BATTERY_WOMP=${BATTERY_WOMP:-0}
+AC_WOMP=${AC_WOMP}
+EOF
+}
+
+apply_setting() {
+  local scope="$1"
+  local key="$2"
+  local value="$3"
+  local prefixes=""
+
+  case "$scope" in
+    -b) prefixes="BATTERY" ;;
+    -c) prefixes="AC" ;;
+    -a|"") prefixes="BATTERY AC" ;;
+    *)
+      echo "pmset: unknown scope $scope" >&2
+      return 1
+      ;;
+  esac
+
+  if [ "$scope" = "-b" ] && [ "${HAS_BATTERY}" != "1" ]; then
+    echo "pmset: no battery power source" >&2
+    return 1
+  fi
+
+  if [ "$key" = "lessbright" ] && [ "$scope" != "-b" ]; then
+    echo "pmset: lessbright is battery only" >&2
+    return 1
+  fi
+
+  if [ "$key" = "powermode" ]; then
+    if [ "${HAS_POWERMODE}" != "1" ]; then
+      echo "powermode not supported" >&2
+      return 1
+    fi
+    if [ "$value" = "2" ] && [ "${HAS_HIGH_POWER}" != "1" ]; then
+      echo "HighPowerMode not supported" >&2
+      return 1
+    fi
+  fi
+
+  local prefix
+  for prefix in $prefixes; do
+    if [ "$prefix" = "BATTERY" ] && [ "${HAS_BATTERY}" != "1" ]; then
+      continue
+    fi
+    case "$key" in
+      powermode)
+        eval "${prefix}_POWERMODE=$value"
+        if [ "$value" = "1" ]; then
+          eval "${prefix}_LOWPOWERMODE=1"
+        else
+          eval "${prefix}_LOWPOWERMODE=0"
+        fi
+        ;;
+      lowpowermode)
+        eval "${prefix}_LOWPOWERMODE=$value"
+        ;;
+      powernap) eval "${prefix}_POWERNAP=$value" ;;
+      lessbright) eval "${prefix}_LESSBRIGHT=$value" ;;
+      sleep) eval "${prefix}_SLEEP=$value" ;;
+      womp) eval "${prefix}_WOMP=$value" ;;
+      displaysleep|disksleep|standby) ;;
+      *)
+        echo "pmset: unsupported key $key" >&2
+        return 1
+        ;;
+    esac
+  done
+  save_state
+}
+
+if [ "$#" -eq 0 ]; then
+  print_live
+  exit 0
+fi
+
+case "$1" in
+  -g)
+    case "${2:-}" in
+      cap) print_cap ;;
+      custom) print_custom ;;
+      batt) print_batt ;;
+      "") print_live ;;
+      *)
+        echo "pmset: unknown -g option ${2}" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  -b|-c|-a)
+    if [ "$#" -lt 3 ]; then
+      echo "pmset: missing setting" >&2
+      exit 1
+    fi
+    apply_setting "$1" "$2" "$3"
+    ;;
+  *)
+    echo "pmset: unsupported invocation: $*" >&2
+    exit 1
+    ;;
+esac

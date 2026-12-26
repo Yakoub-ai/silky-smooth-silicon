@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+# Logs the call, then runs it with the REAL osascript minus the administrator
+# clause. That proves the AppleScript quoting works, without a prompt.
+LOG="${SILKY_CMD_LOG:-/dev/null}"
+{ printf 'osascript'; printf ' %s' "$@"; printf '\n'; } >>"$LOG"
+if [ "${1:-}" = "-l" ]; then
+  exec /usr/bin/osascript "$@"
+fi
+if [ "${SILKY_MOCK_OSASCRIPT_OK:-1}" != "1" ]; then
+  echo "execution error: User canceled. (-128)" >&2
+  exit 1
+fi
+script="$2"
+exec /usr/bin/osascript -e "${script%% with administrator privileges*}"

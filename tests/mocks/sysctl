@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -eu
+
+STATE="${SILKY_PMSET_STATE:?SILKY_PMSET_STATE is required}"
+LOG="${SILKY_CMD_LOG:-/dev/null}"
+
+# shellcheck disable=SC1090
+. "$STATE"
+
+printf 'sysctl' >>"$LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >>"$LOG"
+done
+printf '\n' >>"$LOG"
+
+save_gpu() {
+  # Rewrite only the GPU line by regenerating from current sourced vars.
+  if grep -q '^GPU_WIRED_LIMIT_MB=' "$STATE"; then
+    tmp="${STATE}.tmp"
+    sed "s/^GPU_WIRED_LIMIT_MB=.*/GPU_WIRED_LIMIT_MB=${GPU_WIRED_LIMIT_MB}/" "$STATE" >"$tmp"
+    mv "$tmp" "$STATE"
+  fi
+}
+
+if [ "$#" -eq 0 ]; then
+  echo "sysctl: missing key" >&2
+  exit 1
+fi
+
+numeric_only=0
+# Drop optional -n
+if [ "$1" = "-n" ]; then
+  numeric_only=1
+  shift
+fi
+
+key="${1:-}"
+case "$key" in
+  hw.memsize)
+    echo "$MEMSIZE_BYTES"
+    ;;
+  hw.model)
+    echo "$HW_MODEL"
+    ;;
+  machdep.cpu.brand_string)
+    echo "$CPU_BRAND"
+    ;;
+  hw.optional.arm64)
+    echo "1"
+    ;;
+  vm.swapusage)
+    echo "total = ${SWAP_TOTAL_MB}.00M  used = ${SWAP_USED_MB}.00M  free = $((SWAP_TOTAL_MB - SWAP_USED_MB)).00M  (encrypted)"
+    ;;
+  kern.memorystatus_level)
+    echo "$MEMORY_FREE_PCT"
+    ;;
+  kern.memorystatus_vm_pressure_level)
+    echo "${MEMORY_PRESSURE:-1}"
+    ;;
+  iogpu.wired_limit_mb)
+    if [ "$numeric_only" = "1" ]; then
+      echo "${GPU_WIRED_LIMIT_MB}"
+    else
+      echo "iogpu.wired_limit_mb: ${GPU_WIRED_LIMIT_MB}"
+    fi
+    ;;
+  iogpu.wired_limit_mb=*)
+    GPU_WIRED_LIMIT_MB="${key#iogpu.wired_limit_mb=}"
+    save_gpu
+    echo "iogpu.wired_limit_mb: ${GPU_WIRED_LIMIT_MB}"
+    ;;
+  *)
+    echo "sysctl: unknown oid '$key'" >&2
+    exit 1
+    ;;
+esac

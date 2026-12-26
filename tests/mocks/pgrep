@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+# SILKY_MOCK_RUNNING is a colon separated list of process names.
+for last in "$@"; do :; done
+case ":${SILKY_MOCK_RUNNING:-}:" in *":$last:"*) echo 4242; exit 0 ;; esac
+exit 1

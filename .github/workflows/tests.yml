@@ -1,0 +1,72 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the tests
+        run: ./tests/run.sh
+      - name: Build the release files
+        run: ./scripts/package.sh
+      - name: Install on this Mac with the one-command installer
+        env:
+          SILKY_DOWNLOAD_URL: file://${{ github.workspace }}/dist
+        run: |
+          cat install.sh | bash -s -- --yes --one-click
+          sleep 5
+          pgrep -x SilkySmoothSilicon
+          ~/.local/bin/silky version
+          ~/.local/bin/silky status
+          test "$(~/.local/bin/silky permissions status)" = on
+          cat install.sh | bash -s -- --check
+      - name: Update over a running copy
+        env:
+          SILKY_DOWNLOAD_URL: file://${{ github.workspace }}/dist
+        run: |
+          before="$(pgrep -x SilkySmoothSilicon)"
+          cat install.sh | bash -s -- --yes
+          sleep 5
+          test "$(pgrep -x SilkySmoothSilicon)" != "$before"
+      - name: Uninstall
+        run: |
+          ~/.local/bin/silky uninstall --yes
+          test ! -e "/Applications/Silky Smooth Silicon.app"
+          test ! -L ~/.local/bin/silky
+          sudo test ! -e /etc/sudoers.d/silky-smooth-silicon
+
+  # Pushing a tag such as v1.1.0 publishes a release once the tests pass.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version
+        run: test "$GITHUB_REF_NAME" = "v$(./cli/silky version)"
+      - run: ./scripts/package.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md >notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Silky Smooth Silicon $version" --notes-file notes.md \
+            "dist/Silky-Smooth-Silicon-$version.dmg" dist/Silky-Smooth-Silicon.zip dist/Silky-Smooth-Silicon.zip.sha256

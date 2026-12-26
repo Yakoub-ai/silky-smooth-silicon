@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -eu
+printf 'pkill %s\n' "$*" >>"${SILKY_CMD_LOG:-/dev/null}"

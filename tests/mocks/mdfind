@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eu
+# mdfind -onlyin DIR -count QUERY
+case ":${SILKY_MOCK_INDEXED:-}:" in *":$2:"*) echo 12 ;; *) echo 0 ;; esac

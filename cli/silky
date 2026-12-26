@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Silky Smooth Silicon — Apple Silicon developer workstation optimizer.
+set -eu
+
+silky_resolve_root() {
+  _src="$1"
+  while [ -L "$_src" ]; do
+    _dir="$(CDPATH='' cd -P "$(dirname "$_src")" && pwd)"
+    _src="$(readlink "$_src")"
+    case "$_src" in
+      /*) ;;
+      *) _src="$_dir/$_src" ;;
+    esac
+  done
+  CDPATH='' cd -P "$(dirname "$_src")" && pwd
+}
+
+SILKY_ROOT="$(silky_resolve_root "${BASH_SOURCE[0]}")"
+SILKY_LIB="${SILKY_ROOT}/lib"
+
+if [ ! -d "$SILKY_LIB" ]; then
+  # Copied installs keep libraries next to a share directory.
+  if [ -d "${SILKY_ROOT}/../lib/silky" ]; then
+    SILKY_LIB="${SILKY_ROOT}/../lib/silky"
+  elif [ -d "${HOME}/.local/share/silky-smooth-silicon/lib" ]; then
+    SILKY_LIB="${HOME}/.local/share/silky-smooth-silicon/lib"
+  fi
+fi
+
+# Libraries live next to the resolved script path, including symlink installs.
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/common.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/detect.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/power.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/status.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/audit.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/optimize.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/clean.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/spotlight.sh"
+# shellcheck disable=SC1091
+. "${SILKY_LIB}/setup.sh"
+
+if [ "${SILKY_TEST:-0}" != "1" ] && ! silky_is_apple_silicon; then
+  silky_die "Silky Smooth Silicon needs a Mac with Apple Silicon."
+fi
+
+silky_usage() {
+  cat <<EOF
+Silky Smooth Silicon ${SILKY_VERSION}
+Power modes, cleanup and tune-up for Macs with Apple Silicon.
+
+Usage:
+  silky status                     Power, memory and storage at a glance
+  silky mode <mode> [options]      Switch power mode
+  silky clean [--recommended]      List caches and old builds, or clean the safe ones
+  silky spotlight [--open]         Show which project folders Spotlight indexes
+  silky folders [add|remove DIR]   Folders to search for old builds
+  silky gpu <50-90|default>        GPU memory limit, as a percentage of RAM
+  silky audit                      Read-only health check
+  silky optimize [options]         Individual fixes; see silky optimize --help
+  silky permissions [install|remove]  Switch modes without a password
+  silky reset                      Restore your original power settings
+  silky uninstall                  Remove everything Silky installed
+  silky version
+
+Modes:
+  auto          Battery mode on battery, Performance on the power adapter.
+                macOS switches between them itself. --plugged balanced changes
+                the power adapter half.
+  battery       Low Power Mode, no Power Nap, dimmer display
+  balanced      Apple's default settings
+  performance   High Power Mode where supported; stays awake on the adapter
+
+Mode options:
+  --source S    current (default), battery, ac or all
+  --vram-pct N  Also raise the GPU memory limit, for local AI models
+  --dry-run     Show what would change. Also works with clean, gpu, reset,
+                optimize, permissions and uninstall.
+
+Nothing is changed or deleted by status, clean (without --recommended),
+spotlight or audit.
+EOF
+}
+
+silky_mode() {
+  _mode="${1:-}"
+  if [ "$#" -gt 0 ]; then shift; fi
+  case "$_mode" in
+    status) silky_status ;;
+    auto|battery|balanced|performance) silky_apply_mode "$_mode" "$@" ;;
+    *) silky_die "Usage: silky mode <auto|battery|balanced|performance|status>" ;;
+  esac
+}
+
+_cmd="${1:-help}"
+if [ "$#" -gt 0 ]; then shift; fi
+
+case "$_cmd" in
+  mode) silky_mode "$@" ;;
+  status) silky_status ;;
+  clean) silky_clean "$@" ;;
+  spotlight) silky_spotlight "$@" ;;
+  folders) silky_roots "$@" ;;
+  gpu) silky_gpu "$@" ;;
+  audit) silky_audit ;;
+  optimize) silky_optimize "$@" ;;
+  permissions) silky_permissions "$@" ;;
+  reset) silky_reset "$@" ;;
+  uninstall) silky_uninstall "$@" ;;
+  capabilities) silky_capabilities ;;
+  help|-h|--help) silky_usage ;;
+  version|-v|--version) printf '%s\n' "$SILKY_VERSION" ;;
+  *) silky_die "Unknown command: $_cmd. Run 'silky help' for the list." ;;
+esac

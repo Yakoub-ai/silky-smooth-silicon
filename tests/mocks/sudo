@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -eu
+
+LOG="${SILKY_CMD_LOG:-/dev/null}"
+printf 'sudo' >>"$LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >>"$LOG"
+done
+printf '\n' >>"$LOG"
+
+noninteractive=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -n)
+      noninteractive=1
+      shift
+      ;;
+    -E|-H|-S)
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      shift
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [ "$noninteractive" = "1" ] && [ "${SILKY_MOCK_SUDO_OK:-1}" != "1" ]; then
+  echo "sudo: a password is required" >&2
+  exit 1
+fi
+
+if [ "$#" -eq 0 ]; then
+  exit 0
+fi
+
+exec "$@"

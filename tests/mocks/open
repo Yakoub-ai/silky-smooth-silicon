@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -eu
+LOG="${SILKY_CMD_LOG:-/dev/null}"
+printf 'open' >>"$LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >>"$LOG"
+done
+printf '\n' >>"$LOG"
+exit 0

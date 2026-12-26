@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -eu
+LOG="${SILKY_CMD_LOG:-/dev/null}"
+printf 'xcrun' >>"$LOG"
+for arg in "$@"; do
+  printf ' %s' "$arg" >>"$LOG"
+done
+printf '\n' >>"$LOG"
+
+if [ "${1:-}" = "--find" ]; then
+  [ "${SILKY_MOCK_SIMCTL:-1}" = "1" ]
+  exit $?
+fi
+
+if [ "${1:-}" = "simctl" ] && [ "${2:-}" = "list" ]; then
+  echo "== Devices =="
+  echo "-- iOS 18.0 --"
+  echo "    iPhone 16 (AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE) (Booted)"
+  echo "    iPhone 16 Pro (FFFFFFFF-1111-2222-3333-444444444444) (Shutdown)"
+  exit 0
+fi
+
+if [ "${1:-}" = "simctl" ] && [ "${2:-}" = "shutdown" ] && [ "${3:-}" = "booted" ]; then
+  echo "Shutdown booted simulators" >>"${SILKY_CMD_LOG:-/dev/null}"
+  exit 0
+fi
+
+echo "xcrun: unsupported $*" >&2
+exit 1

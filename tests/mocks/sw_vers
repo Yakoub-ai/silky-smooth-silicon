@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+case "${1:-}" in
+  -productVersion) echo "15.2" ;;
+  -productName) echo "macOS" ;;
+  *)
+    echo "ProductName:		macOS"
+    echo "ProductVersion:		15.2"
+    echo "BuildVersion:		24C101"
+    ;;
+esac

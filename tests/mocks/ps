@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -eu
+case "$*" in
+  *args*)
+    echo "  501     1 02-10:11:12 /x/ms-playwright/chrome-headless-shell --headless"
+    echo "  502     1 02-10:11:12 /x/ms-playwright/chrome-headless-shell --type=renderer --headless"
+    echo "  503   900 02-10:11:12 /x/ms-playwright/chrome-headless-shell --headless"
+    echo "  504     1       01:10 /x/ms-playwright/chrome-headless-shell --headless"
+    echo "  505     1 02-10:11:12 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    ;;
+  *)
+    echo "  RSS COMM"
+    echo "812344 Xcode"
+    echo "640112 Google Chrome"
+    ;;
+esac

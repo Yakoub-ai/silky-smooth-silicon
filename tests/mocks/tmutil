@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -eu
+if [ "${1:-}" = "listlocalsnapshots" ]; then
+  echo "Snapshots for disk /:"
+  echo "com.apple.TimeMachine.2026-12-20-120000.local"
+  echo "com.apple.TimeMachine.2026-12-21-120000.local"
+  exit 0
+fi
+echo "tmutil: unsupported" >&2
+exit 1

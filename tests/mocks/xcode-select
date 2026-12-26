@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eu
+if [ "${SILKY_MOCK_DEVTOOLS:-1}" != "1" ]; then exit 2; fi
+echo /usr
