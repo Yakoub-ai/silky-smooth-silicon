@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Uninstall Apps lists every file that will go to the Trash before you confirm.
+- Fixed: an app with a specially chosen name could make Silky treat a whole Library folder as its leftovers.
+
 ## 1.3.0
 
 - Updates: Silky tells you when a new version is out and installs it with one click. You can turn the daily check off.

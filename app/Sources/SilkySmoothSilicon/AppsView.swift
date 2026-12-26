@@ -7,6 +7,10 @@ struct AppsView: View {
     @State private var removing: CleanItem?
     @State private var plan = CleanSummary("")
 
+    private var paths: String {
+        plan.trashedPaths.map { ($0 as NSString).abbreviatingWithTildeInPath }.joined(separator: "\n")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if model.installedApps.isEmpty {
@@ -48,7 +52,7 @@ struct AppsView: View {
         .confirmationDialog("Uninstall \(removing?.title ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { app in
             Button("Move to Trash", role: .destructive) { Task { await model.remove(app) } }
         } message: { _ in
-            Text("\(plan.trashed > 1 ? "The app and \(plan.trashed - 1) related files and folders, such as its settings and data, go" : "The app goes") to the Trash (\(plan.trashedBytes.fileSize)). macOS may ask you to allow this.")
+            Text("These go to the Trash (\(plan.trashedBytes.fileSize)):\n\n\(paths)\n\nmacOS may ask you to allow this.")
         }
     }
 }

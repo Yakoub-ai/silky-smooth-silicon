@@ -46,6 +46,13 @@ check "other apps' settings stay" test -f "$L/Preferences/com.example.notes.plis
 check "links are not followed" test -d "$HOME/Documents/keep"
 assert_eq "a strange identifier can't reach other folders" 1 "$(silky apps remove "$A/Odd.app" --dry-run | grep -c .)"
 
+# Names that would point at a whole folder, or at macOS's own data.
+app "$A/..app" com.example.dot; app "$A/...app" com.example.dots; app "$A/icloud.app" com.example.cloud
+mkdir -p "$L/Application Support/iCloud"
+assert_eq "apps with hidden names are not listed" 0 "$(silky apps --tsv | grep -c 'com.example.dot\|/\.\.*app')"
+for bad in "$A/..app" "$A/...app"; do check_not "refuses ${bad##*/}" silky apps remove "$bad" --dry-run; done
+assert_eq "macOS's own folders are never leftovers, in any case" 1 "$(silky apps remove "$A/icloud.app" --dry-run | grep -c .)"
+
 # With two copies, the settings still belong to the other one.
 app "$HOME/Applications/Notes.app" com.example.notes
 silky apps remove "$A/Notes.app" >/dev/null

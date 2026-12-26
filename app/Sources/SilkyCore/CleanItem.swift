@@ -43,6 +43,7 @@ public struct CleanSummary: Equatable, Sendable {
     /// Went to the Trash, or would in a dry run. Takes up space until it's emptied.
     public var trashedBytes: Int64 = 0
     public var trashed = 0
+    public var trashedPaths: [String] = []
     public var problems: [String] = []
 
     public init(_ text: String) {
@@ -53,6 +54,7 @@ public struct CleanSummary: Equatable, Sendable {
             if f[0] == "trashed" || f[0] == "would-remove" {
                 trashed += 1
                 trashedBytes += bytes
+                trashedPaths.append(f[2])
                 continue
             }
             freedBytes += bytes

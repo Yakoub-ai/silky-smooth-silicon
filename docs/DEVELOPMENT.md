@@ -76,4 +76,6 @@ SILKY_CLI="$PWD/cli/silky" app/.build/debug/SilkySmoothSilicon --render /some/fo
 
 GitHub tests it, builds it and publishes it. Installed copies notice within a day.
 
+Updates are only as safe as the GitHub account: the checksum catches damaged downloads, not a release published by someone else. Use two-factor authentication on every account that can push here. Signing with an Apple Developer ID would let Silky also check who made an update.
+
 Without a paid Apple Developer ID, macOS blocks the disk image the first time, and may ask for folder access again after each update. With one, set the two variables described in `scripts/package.sh` to sign and notarize.

@@ -110,7 +110,7 @@ Lists the apps that use the most memory. **Quit** works like choosing Quit in th
 
 <img src="uninstall-apps.png" width="560" alt="The Uninstall Apps screen with each app's size and when it was last opened">
 
-Dragging an app to the Trash leaves its settings and data behind. **Uninstall…** finds those too, tells you how much there is, and moves everything to the Trash. If you change your mind, open the Trash, right-click the item and choose **Put Back**.
+Dragging an app to the Trash leaves its settings and data behind. **Uninstall…** finds those too, shows you exactly what they are, and moves everything to the Trash. If you change your mind, open the Trash, right-click the item and choose **Put Back**.
 
 - Quit the app first.
 - Silky only takes files that carry exactly the app's name or identifier, so an app may leave a few others behind.

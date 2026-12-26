@@ -8,6 +8,8 @@ silky_app_paths() {
     find "$_folder" -mindepth 1 -maxdepth 2 -name '*.app' -prune -type d -print0 2>/dev/null
   done | while IFS= read -r -d '' _app; do
     silky_plain_path "$_app" || continue
+    # "..app" would make "." the app's name, and all of Library its leftovers.
+    case "$(basename "$_app")" in .*) continue ;; esac
     # Apple's apps can't be removed, and Silky has its own uninstaller.
     case "$(silky_app_id "$_app")" in com.apple.*|"$SILKY_BUNDLE_ID") continue ;; esac
     printf '%s\n' "$_app"
@@ -57,9 +59,10 @@ silky_app_leftovers() {
         done
         ;;
     esac
-    case "$_name" in
-      # macOS keeps its own data under these names.
-      Apple|AddressBook|CloudDocs|Dock|iCloud|Knowledge|MobileSync) ;;
+    # macOS keeps its own data under these names. Upper and lower case are the
+    # same folder on most disks.
+    case "$(printf '%s' "$_name" | tr '[:upper:]' '[:lower:]')" in
+      .*|com.apple.*|apple|addressbook|clouddocs|dock|icloud|knowledge|mobilesync) ;;
       *) printf '%s\n' "$_l/Application Support/$_name" "$_l/Caches/$_name" "$_l/Logs/$_name" ;;
     esac
   } | while IFS= read -r _p; do
