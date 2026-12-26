@@ -174,6 +174,7 @@ silky_clean() {
   _action="list"
   _tsv=0
   _personal=0
+  _yes=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dry-run) SILKY_DRY_RUN=1 ;;
@@ -181,6 +182,7 @@ silky_clean() {
       --files) _personal=1 ;;
       --recommended) _action="recommended" ;;
       --paths-from-stdin) _action="stdin" ;;
+      --yes) _yes=1 ;;
       *) silky_die "Unknown flag for silky clean: $1" ;;
     esac
     shift
@@ -212,6 +214,7 @@ silky_clean() {
           else {
             printf "\n[x] recommended: about %s. Everything listed: about %s.\n", human(rec), human(all)
             print "Clean the recommended items with: silky clean --recommended"
+            print "It asks first. To skip the question, add --yes."
           }
           if (old) print "Old and large files are never recommended. Choose them in the app; they go to the Trash."
           else print "To also look for old and large personal files: silky clean --files"
@@ -224,6 +227,7 @@ silky_clean() {
         silky_info "Nothing recommended to clean."
         return 0
       fi
+      silky_confirm "$_yes" "Nothing was cleaned." || return 0
       _results="$(printf '%s\n' "$_picked" | silky_clean_apply)" || _rc=$?
       if [ "$_tsv" = "1" ]; then printf '%s\n' "$_results"; else printf '%s\n' "$_results" | silky_clean_print_results; fi
       return "$_rc"

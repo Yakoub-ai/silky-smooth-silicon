@@ -49,6 +49,23 @@ silky_is_dry_run() {
   [ "${SILKY_DRY_RUN}" = "1" ]
 }
 
+# Ask before a destructive command. $1 is 1 when --yes was given.
+# $2 is printed if the person declines. Dry-run skips the question.
+# Returns 1 when nothing should change.
+silky_confirm() {
+  if [ "${1:-0}" = "1" ] || silky_is_dry_run; then
+    return 0
+  fi
+  [ -t 0 ] || silky_die "Run again with --yes to confirm."
+  printf 'Continue? [y/N] '
+  read -r _answer
+  case "$_answer" in
+    y|Y|yes|YES) return 0 ;;
+  esac
+  silky_info "${2:-Nothing was changed.}"
+  return 1
+}
+
 silky_is_number() {
   case "$1" in
     ''|*[!0-9]*) return 1 ;;

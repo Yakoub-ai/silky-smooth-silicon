@@ -68,7 +68,7 @@ extension AppModel {
     func remove(_ app: CleanItem) async {
         guard !isCleaning else { return }
         isCleaning = true
-        let result = await cli.run(["apps", "remove", app.path])
+        let result = await cli.run(["apps", "remove", app.path, "--yes"])
         let summary = CleanSummary(result.output)
         isCleaning = false
         appSummary = summary.trashed > 0 ? "Moved \(app.title) to the Trash (\(summary.trashedBytes.fileSize))." : nil

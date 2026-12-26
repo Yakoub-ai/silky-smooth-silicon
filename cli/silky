@@ -50,6 +50,8 @@ Usage:
   silky trash --empty              Empty the Trash
   silky apps                       List installed apps, their size and last use
   silky apps remove APP            Move an app and its leftover files to the Trash
+                                   clean --recommended, trash --empty and apps remove
+                                   ask first. Add --yes to skip the question.
   silky spotlight [--open]         Show which project folders Spotlight indexes
   silky folders [add|remove DIR]   Folders to search for old builds
   silky gpu <50-90|default>        GPU memory limit, as a percentage of RAM

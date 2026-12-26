@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Report uses the same plain language as Tune-Up. Storage warns when less than 60 GB is free, unless the disk itself is smaller than 60 GB and still mostly free.
+- `silky clean --recommended`, `silky apps remove` and `silky trash --empty` ask before changing anything. Add `--yes` to skip the question.
+- README: Apple Silicon and macOS 14 at the top, how to put `silky` on the Terminal path, and that macOS may ask for folder access again after an update.
+
 ## 1.3.2
 
 - Fixed: Uninstall Apps now ignores upper and lower case when it recognises Apple's apps, so an app posing as one can't put Apple's files in the Trash.

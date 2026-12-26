@@ -47,9 +47,22 @@ mkdir -p "$HOME/Documents/demo/.git"
 out="$(SILKY_MOCK_ICLOUD_SYNC=1 silky audit 2>&1)"; rc=$?
 assert_eq "audit succeeds" 0 "$rc"
 assert_eq "audit writes nothing" "" "$(writes)"
-assert_contains "audit warns about low disk space" "$out" "WARN  SSD free space"
-assert_contains "audit finds repos in iCloud" "$out" "iCloud-synced folder: $HOME/Documents/demo"
+assert_contains "audit warns when less than 60 GB is free" "$out" "Keep 60 GB or more free"
+assert_contains "audit uses the same storage wording as Tune-Up" "$out" "so macOS has room when memory fills up"
+assert_not_contains "audit does not use swap-floor jargon" "$out" "swap floor"
+assert_not_contains "audit does not use LLM jargon" "$out" "LLM"
+assert_not_contains "audit does not say bloat and zombie" "$out" "Bloat and zombie"
+assert_not_contains "audit does not print raw accessibility flags" "$out" "reduceTransparency="
+assert_contains "audit finds repos in iCloud" "$out" "$HOME/Documents/demo"
 assert_contains "audit counts simulators" "$out" "1 iOS Simulator"
+set_state SSD_FREE_GB 95
+assert_contains "plenty of free space is reported as enough" "$(silky audit)" "OK    95 GB is free"
+assert_not_contains "plenty of free space is not flagged" "$(silky audit)" "WARN  95 GB is free"
+set_state SSD_TOTAL_GB 14; set_state SSD_FREE_GB 12
+assert_contains "a small disk that is mostly free is not flagged" "$(silky audit)" "OK    12 GB is free on this 14 GB disk"
+assert_not_contains "a small disk that is mostly free does not use the 60 GB warning" "$(silky audit)" "Keep 60 GB or more free"
+set_state SSD_TOTAL_GB 14; set_state SSD_FREE_GB 2
+assert_contains "a small disk that is nearly full is flagged" "$(silky audit)" "Keep plenty of free space"
 set_state MEMORY_FREE_PCT 5; echo MEMORY_PRESSURE=4 >>"$WORKDIR/state.env"
 assert_contains "audit reports real memory pressure" "$(silky audit)" "WARN  Memory pressure is critical"
 SILKY_MOCK_DEVTOOLS=0 silky audit >/dev/null 2>&1

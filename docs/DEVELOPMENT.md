@@ -77,6 +77,8 @@ SILKY_CLI="$PWD/cli/silky" app/.build/debug/SilkySmoothSilicon --render /some/fo
 | Tests | A change to the code, on `main` or in a pull request | Checks the scripts on Linux, then tests, builds and installs on macOS 15 and 26 |
 | Release | A `v*` tag | Builds and publishes a commit that already passed Tests, then runs Install check |
 | Install check | After a release, or by hand | Installs the published release on a clean Mac with the line from the README |
+
+GitHub retired the `macos-14` runner on 2 November 2026, so Tests and Install check cannot run on macOS 14. Releases stay built for macOS 14, and that version stays untested.
 | Security | Every Monday, or by hand | Looks for vulnerabilities in the app and the workflows with CodeQL. Results are in the Security tab |
 
 Mac runners are slow to get, so they're used sparingly: changes to the documentation start nothing, a newer push cancels the run it replaces, and a commit is tested only once.

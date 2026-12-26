@@ -114,16 +114,23 @@ silky_is_temp_path() {
 
 # Finder does it, because reading the Trash directly needs Full Disk Access.
 silky_empty_trash() {
-  case "${1:-}" in
-    --empty) ;;
-    --dry-run) SILKY_DRY_RUN=1 ;;
-    *) silky_die "Usage: silky trash --empty   Permanently deletes everything in the Trash." ;;
-  esac
-  if [ "${2:-}" = "--dry-run" ]; then SILKY_DRY_RUN=1; fi
+  _empty=0
+  _yes=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --empty) _empty=1 ;;
+      --dry-run) SILKY_DRY_RUN=1 ;;
+      --yes) _yes=1 ;;
+      *) silky_die "Usage: silky trash --empty   Permanently deletes everything in the Trash." ;;
+    esac
+    shift
+  done
+  [ "$_empty" = "1" ] || silky_die "Usage: silky trash --empty   Permanently deletes everything in the Trash."
   if silky_is_dry_run; then
     silky_info "DRY   empty the Trash"
     return 0
   fi
+  silky_confirm "$_yes" "The Trash was not emptied." || return 0
   _rc=0
   _err="$("$OSASCRIPT_BIN" -e 'with timeout of 3600 seconds
     tell application "Finder" to if (count items of trash) > 0 then empty trash

@@ -6,8 +6,9 @@ STATE="${SILKY_PMSET_STATE:?}"
 
 # Support both `df -g /` (macOS) and generic `df` used in tests.
 echo "Filesystem   1G-blocks Used Available Capacity  Mounted on"
-used=$((400 - SSD_FREE_GB))
+total="${SSD_TOTAL_GB:-400}"
+used=$((total - SSD_FREE_GB))
 if [ "$used" -lt 0 ]; then
   used=10
 fi
-echo "/dev/disk3s1s1       400  ${used}        ${SSD_FREE_GB}    50%    /"
+echo "/dev/disk3s1s1       ${total}  ${used}        ${SSD_FREE_GB}    50%    /"
