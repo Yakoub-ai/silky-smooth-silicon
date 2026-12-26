@@ -60,6 +60,7 @@ Usage:
   silky status                     Power, memory and storage at a glance
   silky mode <mode> [options]      Switch power mode
   silky clean [--recommended]      List caches and old builds, or clean the safe ones
+  silky clean --old-files          Also list forgotten files in Downloads and Desktop
   silky spotlight [--open]         Show which project folders Spotlight indexes
   silky folders [add|remove DIR]   Folders to search for old builds
   silky gpu <50-90|default>        GPU memory limit, as a percentage of RAM

@@ -1,8 +1,37 @@
+# macOS
 .DS_Store
+._*
+
+# Build output
 .build/
 .swiftpm/
+DerivedData/
 dist/
 *.app
-*.iconset
+*.dSYM/
+*.dmg
+*.pkg
+*.zip
+*.zip.sha256
+*.iconset/
+
+# Editors and local tools
+.idea/
+.vscode/
+.claude/
+*.swp
 *.xcuserstate
 xcuserdata/
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Signing certificates and secrets: never commit these
+.env
+.env.*
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile

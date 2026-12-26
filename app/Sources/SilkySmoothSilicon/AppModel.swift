@@ -13,10 +13,11 @@ extension PowerMode {
 }
 
 enum Pane: String, CaseIterable, Identifiable {
-    case clean = "Clean Up", memory = "Memory", tuneUp = "Tune-Up", report = "Report", settings = "Settings"
+    case start = "Get Started", clean = "Clean Up", memory = "Memory", tuneUp = "Tune-Up", report = "Report", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
+        case .start: return "flag"
         case .clean: return "sparkles"
         case .memory: return "memorychip"
         case .tuneUp: return "checklist"
@@ -36,6 +37,9 @@ final class AppModel: ObservableObject {
     @Published var pane = Pane.clean
 
     @Published var cleanItems: [CleanItem] = []
+    @Published var blockedFolders: [CleanItem] = []
+    /// Off until asked for, because macOS then asks to allow each folder.
+    @Published var findsOldFiles = UserDefaults.standard.bool(forKey: "silky.oldFiles")
     @Published var selection: Set<String> = []
     @Published var isScanning = false
     @Published var isCleaning = false
@@ -86,6 +90,15 @@ final class AppModel: ObservableObject {
             await loadProfiles()
             await finishUpgrade()
         }
+    }
+
+    /// Opens the walkthrough once, on the first start.
+    func shouldWelcome() -> Bool {
+        let key = "silky.welcomed"
+        guard !UserDefaults.standard.bool(forKey: key) else { return false }
+        UserDefaults.standard.set(true, forKey: key)
+        pane = .start
+        return true
     }
 
     // MARK: Watching
@@ -226,14 +239,27 @@ final class AppModel: ObservableObject {
     // MARK: Clean up
 
     var selectedBytes: Int64 {
-        cleanItems.filter { selection.contains($0.path) }.reduce(0) { $0 + $1.bytes }
+        selectedItems.reduce(0) { $0 + $1.bytes }
+    }
+
+    var selectedItems: [CleanItem] { cleanItems.filter { selection.contains($0.path) } }
+
+    func setFindsOldFiles(_ enabled: Bool) {
+        findsOldFiles = enabled
+        UserDefaults.standard.set(enabled, forKey: "silky.oldFiles")
+    }
+
+    func openTrash() {
+        NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
     }
 
     func scan() async {
         guard !isScanning else { return }
         isScanning = true
-        let result = await cli.run(["clean", "--tsv"])
-        cleanItems = CleanItem.parse(result.output)
+        let result = await cli.run(["clean", "--tsv"] + (findsOldFiles ? ["--old-files"] : []))
+        let rows = CleanItem.parse(result.output)
+        cleanItems = rows.filter { $0.group != .blocked }
+        blockedFolders = rows.filter { $0.group == .blocked }
         selection = Set(cleanItems.filter(\.recommended).map(\.path))
         if !result.succeeded { message = result.message }
         hasScanned = true
@@ -297,6 +323,7 @@ final class AppModel: ObservableObject {
         case intelligence = "com.apple.Siri-Settings.extension"
         case loginItems = "com.apple.LoginItems-Settings.extension"
         case storage = "com.apple.settings.Storage"
+        case files = "com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders"
     }
 
     func open(_ page: SettingsPage) {

@@ -30,6 +30,10 @@ check("spaces and size", items.first?.path == "/a b/c" && items.first?.bytes == 
 check("a blocked item is never recommended", items.last?.recommended == false && items.last?.blocker == "Xcode")
 let summary = CleanSummary("removed\t1024\t/a\t\nskipped\t0\t/b/Data\tQuit Xcode first\nfailed\t1\t/c\tIn use\n")
 check("summary", summary.removed == 1 && summary.freedBytes == 1025 * 1024 && summary.problems.first == "Data: Quit Xcode first")
+let trash = CleanSummary("trashed\t2048\t/a\t\nremoved\t1\t/b\t\n")
+check("trashed files are not counted as freed", trash.trashed == 1 && trash.trashedBytes == 2_097_152 && trash.freedBytes == 1024 && trash.problems.isEmpty)
+let personal = CleanItem.parse("/d/x.dmg\t5\t0\tfiles\tx.dmg\tN\t\n/d\t0\t0\tblocked\tDownloads\tN\t\n")
+check("old files and blocked folders", personal.map(\.group) == [.files, .blocked])
 check("spotlight", SpotlightFolder.parse("/a\tindexed\n/b\texcluded\n/c\tempty\n").map(\.isIndexed) == [true, false])
 
 let apps = AppMemory.group([

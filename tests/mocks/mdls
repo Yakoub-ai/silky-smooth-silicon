@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+# SILKY_MOCK_OPENED is "path|date": the one file Spotlight saw being opened.
+for last in "$@"; do :; done
+case "${SILKY_MOCK_OPENED:-}" in "$last|"*) printf '%s' "${SILKY_MOCK_OPENED#*|}" ;; *) printf '(null)' ;; esac

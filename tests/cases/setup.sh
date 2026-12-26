@@ -1,4 +1,5 @@
 . "$(dirname "$0")/../lib.sh"
+VERSION="$(sed -n 's/^SILKY_VERSION="\(.*\)"/\1/p' "$ROOT/cli/lib/common.sh")"
 
 # --- Password-free rule ---
 setup_fixture macbook-pro-max
@@ -40,11 +41,11 @@ check_not "rule refuses extra sysctl settings" grep -Eq -- "$re" <<<"iogpu.wired
 # --- Installer, command only ---
 P="$WORKDIR/prefix"
 /bin/bash "$ROOT/scripts/install.sh" --cli-only --prefix "$P" >/dev/null 2>&1
-assert_eq "command works through the link" 1.1.0 "$("$P/silky" version)"
+assert_eq "command works through the link" "$VERSION" "$("$P/silky" version)"
 rm "$P/silky"
 /bin/bash "$ROOT/scripts/install.sh" --cli-only --copy --prefix "$P" >/dev/null 2>&1
 check_not "--copy makes a real file" test -L "$P/silky"
-assert_eq "copied command finds its libraries" 1.1.0 "$("$P/silky" version)"
+assert_eq "copied command finds its libraries" "$VERSION" "$("$P/silky" version)"
 check "installer --check runs" /bin/bash "$ROOT/scripts/install.sh" --check
 check_not "installer rejects unknown flags" /bin/bash "$ROOT/scripts/install.sh" --nope
 
@@ -64,7 +65,7 @@ fake one
 out="$(inst --dry-run 2>&1)"; check_not "dry run installs no app" test -e "$WORKDIR/apps/$APP"
 out="$(inst 2>&1)"; assert_eq "app install succeeds" 0 "$?"
 check "app is in place" test -x "$WORKDIR/apps/$APP/Contents/MacOS/SilkySmoothSilicon"
-assert_eq "command links into the app" 1.1.0 "$("$HOME/.local/bin/silky" version)"
+assert_eq "command links into the app" "$VERSION" "$("$HOME/.local/bin/silky" version)"
 fake two
 inst >/dev/null 2>&1
 check "reinstall updates the app" grep -q two "$WORKDIR/apps/$APP/Contents/MacOS/SilkySmoothSilicon"
@@ -91,11 +92,11 @@ check_not "a wrong checksum stops the install" web
 check_not "neither installed anything" test -e "$WORKDIR/apps/$APP"
 (cd "$WORKDIR/web" && shasum -a 256 "$Z" >"$Z.sha256")
 web --cli-only --prefix "$WORKDIR/web-prefix" >/dev/null 2>&1
-assert_eq "one-command --cli-only outlives the download" 1.1.0 "$("$WORKDIR/web-prefix/silky" version)"
+assert_eq "one-command --cli-only outlives the download" "$VERSION" "$("$WORKDIR/web-prefix/silky" version)"
 clear_log
 out="$(web 2>&1)"; assert_eq "one-command install succeeds" 0 "$?"
 check "the downloaded app is in place" grep -q four "$WORKDIR/apps/$APP/Contents/MacOS/SilkySmoothSilicon"
-assert_eq "its command works" 1.1.0 "$("$HOME/.local/bin/silky" version)"
+assert_eq "its command works" "$VERSION" "$("$HOME/.local/bin/silky" version)"
 assert_contains "it starts the installed app" "$(log)" "$WORKDIR/apps/$APP"
 assert_eq "the download is removed" "" "$(ls -A "$WORKDIR/web-tmp")"
 

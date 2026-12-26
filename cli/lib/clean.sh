@@ -8,6 +8,8 @@
 
 SILKY_ROOTS_FILE="${SILKY_SUPPORT_DIR}/project-folders.txt"
 SILKY_IDLE_DAYS=14
+SILKY_OLD_FILE_DAYS=90
+SILKY_OLD_INSTALLER_DAYS=14
 SILKY_TAB="$(printf '\t')"
 SILKY_NEWLINE="
 "
@@ -18,6 +20,16 @@ SILKY_BUILD_NAMES="node_modules .build .next .nuxt .turbo .svelte-kit .angular .
 # read as a different, shorter path. Such folders are never listed.
 silky_plain_path() {
   case "$1" in *"$SILKY_TAB"*|*"$SILKY_NEWLINE"*) return 1 ;; esac
+}
+
+# macOS can block a folder even though it exists. Listing it is the only real
+# test, and is also what makes macOS ask for permission the first time.
+silky_can_read() {
+  ls "$1" >/dev/null 2>&1
+}
+
+silky_blocked_row() {
+  printf '%s\t0\tblocked\t%s\tmacOS is blocking access to this folder.\t\n' "$1" "$(basename "$1")"
 }
 
 silky_running() {
@@ -194,6 +206,7 @@ silky_cache_candidates() {
   silky_cache "$_c/go-build" 1 "Go build cache" "Rebuilt by your next build."
   silky_cache "${HOME}/.cargo/registry/cache" 1 "Cargo downloads" "Downloaded again when needed."
   silky_cache "${HOME}/.gradle/caches" 0 "Gradle caches" "Large to download again."
+  silky_cache "$_lib/Logs" 0 "App logs" "Activity and crash logs. Useful only when something goes wrong."
   silky_cache "$_c/ms-playwright" 0 "Playwright browsers" "Run 'playwright install' to get them back."
   silky_cache "$_c/Google/Chrome" 0 "Chrome cache" "Sites load slower at first. Logins and history stay." "Google Chrome"
   silky_cache "$_c/BraveSoftware" 0 "Brave cache" "Sites load slower at first. Logins and history stay." "Brave Browser"
@@ -211,8 +224,85 @@ silky_cache_candidates() {
   done
 }
 
+# --- Old files -------------------------------------------------------------
+
+# The folders searched for old files. Only their top level is ever offered.
+silky_old_file_folders() {
+  for _name in Downloads Desktop; do
+    if [ -d "${HOME}/${_name}" ]; then (cd -P "${HOME}/${_name}" 2>/dev/null && pwd) || true; fi
+  done
+}
+
+# Days since a file, or anything in a folder, was changed, moved here or opened.
+# Uses the change time: unlike the modification time it can't be older than the
+# day the file arrived, so something unzipped today is never "old".
+silky_unused_days() {
+  _now="$(date +%s)"
+  if [ "${SILKY_TEST:-0}" = "1" ]; then _now="${SILKY_TEST_NOW:-$_now}"; fi
+  _last="$(find "$1" -print0 2>/dev/null | xargs -0 stat -f '%c' 2>/dev/null | sort -rn | head -n 1)"
+  _opened="$(mdls -raw -name kMDItemLastUsedDate "$1" 2>/dev/null || true)"
+  case "$_opened" in
+    [0-9]*)
+      _opened="$(date -j -f '%Y-%m-%d %H:%M:%S %z' "$_opened" +%s 2>/dev/null || echo 0)"
+      if [ "$_opened" -gt "${_last:-0}" ]; then _last="$_opened"; fi
+      ;;
+  esac
+  echo $(((_now - ${_last:-$_now}) / 86400))
+}
+
+# Personal files: never recommended, and moved to the Trash, not deleted.
+silky_old_file_candidates() {
+  silky_old_file_folders | while IFS= read -r _folder; do
+    if ! silky_can_read "$_folder"; then
+      silky_blocked_row "$_folder"
+      continue
+    fi
+    for _f in "$_folder"/*; do
+      [ -e "$_f" ] && [ ! -L "$_f" ] && [ ! -e "$_f/.git" ] && silky_plain_path "$_f" || continue
+      _limit="$SILKY_OLD_FILE_DAYS"
+      _kind=""
+      case "$_f" in
+        *.dmg|*.pkg|*.mpkg|*.xip|*.iso|*.DMG|*.PKG|*.ISO)
+          _limit="$SILKY_OLD_INSTALLER_DAYS"
+          _kind="Installer. "
+          ;;
+      esac
+      _days="$(silky_unused_days "$_f")"
+      [ "$_days" -ge "$_limit" ] || continue
+      printf '%s\t0\tfiles\t%s\t%sIn %s, not used for %s days.\t\n' "$_f" "$(basename "$_f")" "$_kind" "$(basename "$_folder")" "$_days"
+    done
+  done
+}
+
+silky_is_old_file_path() {
+  [ -e "$1" ] && [ ! -L "$1" ] || return 1
+  silky_old_file_folders | grep -Fxq -- "$(dirname "$1")"
+}
+
+silky_trash() {
+  if [ "${SILKY_TEST:-0}" = "1" ]; then
+    # The real call ignores HOME and would fill the tester's own Trash.
+    mkdir -p "${HOME}/.Trash" && mv -n "$1" "${HOME}/.Trash/"
+    return
+  fi
+  "$OSASCRIPT_BIN" -l JavaScript - "$1" >/dev/null 2>&1 <<'JXA'
+function run(argv) {
+  ObjC.import("Foundation");
+  var url = $.NSURL.fileURLWithPath(argv[0]);
+  if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(url, null, null)) {
+    throw new Error("could not move to the Trash");
+  }
+}
+JXA
+}
+
+# silky_clean_candidates [1 to include old files]
 silky_clean_candidates() {
   silky_cache_candidates
+  if [ "${1:-0}" = "1" ]; then silky_old_file_candidates; fi
+  silky_project_roots | while IFS= read -r _root; do
+    silky_can_read "$_root" || silky_blocked_row "$_root"
+  done
   silky_find_builds | while IFS= read -r _dir; do
     silky_build_candidate "$_dir"
   done
@@ -220,12 +310,13 @@ silky_clean_candidates() {
 
 # Add sizes (four folders at a time) and sort, largest first.
 silky_clean_scan() {
-  _rows="$(silky_clean_candidates)"
+  _rows="$(silky_clean_candidates "${1:-0}")"
   [ -n "$_rows" ] || return 0
   _sizes="$(printf '%s\n' "$_rows" | cut -f1 | tr '\n' '\0' | xargs -0 -n 1 -P 4 du -sk 2>/dev/null || true)"
   { printf '%s\n' "$_sizes"; echo "--"; printf '%s\n' "$_rows"; } | awk -F '\t' -v OFS='\t' '
     $0 == "--" { rows = 1; next }
     !rows { kb[$2] = $1 + 0; next }
+    $3 == "blocked" { print $1, 0, $2, $3, $4, $5, $6; next }
     # Hide clutter: small app caches and anything under 1 MB.
     kb[$1] < 1024 { next }
     $5 ~ /^App cache/ && kb[$1] < 51200 { next }
@@ -262,21 +353,31 @@ EOF
   return "$_ok"
 }
 
-# Reads paths on stdin. Prints: result(removed|would-remove|skipped|failed) kb path reason
+# Reads paths on stdin. Prints: result kb path reason
+# where result is removed, trashed, would-remove, skipped or failed.
 silky_clean_apply() {
-  _fresh="$(silky_clean_candidates)"
+  _wanted="$(cat)"
+  # Only look in personal folders when something in them was chosen.
+  _old=0
+  while IFS= read -r _folder; do
+    case "$_wanted" in *"${_folder:-//}/"*) _old=1 ;; esac
+  done <<EOF
+$(silky_old_file_folders)
+EOF
+  _fresh="$(silky_clean_candidates "$_old")"
   _failed=0
   while IFS= read -r _want; do
     [ -n "$_want" ] || continue
     _row="$(printf '%s\n' "$_fresh" | awk -F '\t' -v p="$_want" '$1 == p { print; exit }')"
-    if [ -z "$_row" ] || ! silky_safe_to_remove "$_want"; then
+    _group="$(printf '%s\n' "$_row" | cut -f3)"
+    if [ "$_group" = "files" ]; then _safe=silky_is_old_file_path; else _safe=silky_safe_to_remove; fi
+    if [ -z "$_row" ] || ! "$_safe" "$_want"; then
       printf 'skipped\t0\t%s\tNot a cleanable item\n' "$_want"
       continue
     fi
-    _group="$(printf '%s\n' "$_row" | cut -f3)"
     # Build folders are deleted whole, so check the name once more.
     case "$_group: $SILKY_BUILD_NAMES " in
-      caches:*|projects:*" $(basename "$_want") "*) ;;
+      caches:*|files:*|projects:*" $(basename "$_want") "*) ;;
       *) printf 'skipped\t0\t%s\tNot a cleanable item\n' "$_want"; continue ;;
     esac
     _block="$(printf '%s\n' "$_row" | cut -f6)"
@@ -287,6 +388,15 @@ silky_clean_apply() {
     _before="$(du -sk "$_want" 2>/dev/null | cut -f1)" || true
     if silky_is_dry_run; then
       printf 'would-remove\t%s\t%s\t\n' "${_before:-0}" "$_want"
+      continue
+    fi
+    if [ "$_group" = "files" ]; then
+      if silky_trash "$_want" && [ ! -e "$_want" ]; then
+        printf 'trashed\t%s\t%s\t\n' "${_before:-0}" "$_want"
+      else
+        _failed=1
+        printf 'failed\t0\t%s\tCould not be moved to the Trash\n' "$_want"
+      fi
       continue
     fi
     if [ "$_group" = "caches" ]; then
@@ -305,7 +415,9 @@ silky_clean_apply() {
     else
       printf 'removed\t%s\t%s\t\n' "${_before:-0}" "$_want"
     fi
-  done
+  done <<EOF
+$_wanted
+EOF
   return "$_failed"
 }
 
@@ -324,10 +436,12 @@ silky_clean_print_results() {
 silky_clean() {
   _action="list"
   _tsv=0
+  _with_old=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dry-run) SILKY_DRY_RUN=1 ;;
       --tsv) _tsv=1 ;;
+      --old-files) _with_old=1 ;;
       --recommended) _action="recommended" ;;
       --paths-from-stdin) _action="stdin" ;;
       *) silky_die "Unknown flag for silky clean: $1" ;;
@@ -339,25 +453,32 @@ silky_clean() {
   case "$_action" in
     list)
       if [ "$_tsv" = "1" ]; then
-        silky_clean_scan
+        silky_clean_scan "$_with_old"
         return 0
       fi
       silky_info "Scanning. Nothing is changed."
-      silky_clean_scan | awk -F '\t' '
+      silky_clean_scan "$_with_old" | awk -v old="$_with_old" -F '\t' '
         function human(kb) {
           if (kb >= 1048576) return sprintf("%.1f GB", kb / 1048576)
           return sprintf("%.0f MB", kb / 1024)
         }
+        $4 == "blocked" { blocked = blocked "\n      " $1; next }
         {
+          n++
           mark = $7 ? "[-]" : ($3 == 1 ? "[x]" : "[ ]")
           printf "%s %9s  %-34s %s\n", mark, human($2), $5, ($7 ? "Quit " $7 " first." : $6)
           printf "%15s%s\n", "", $1
           all += $2; if ($3 == 1 && !$7) rec += $2
         }
         END {
-          if (!NR) { print "Nothing worth cleaning."; exit }
-          printf "\n[x] recommended: about %s. Everything listed: about %s.\n", human(rec), human(all)
-          print "Clean the recommended items with: silky clean --recommended"
+          if (!n) print "Nothing worth cleaning."
+          else {
+            printf "\n[x] recommended: about %s. Everything listed: about %s.\n", human(rec), human(all)
+            print "Clean the recommended items with: silky clean --recommended"
+          }
+          if (old) print "Old files are never recommended. Choose them in the app; they go to the Trash."
+          else print "To also look for old files in Downloads and Desktop: silky clean --old-files"
+          if (blocked) print "\nNOTE  macOS is blocking access to:" blocked "\n      Allow it in System Settings, Privacy & Security, Files & Folders."
         }'
       ;;
     recommended)

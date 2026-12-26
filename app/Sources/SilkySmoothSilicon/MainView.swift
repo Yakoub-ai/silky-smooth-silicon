@@ -24,6 +24,7 @@ struct PaneContent: View {
     var body: some View {
         VStack(spacing: 0) {
             switch model.pane {
+            case .start: StartView(model: model)
             case .clean: CleanView(model: model)
             case .memory: MemoryView(model: model)
             case .tuneUp: TuneUpView(model: model)
@@ -51,10 +52,12 @@ struct CleanView: View {
         VStack(spacing: 0) {
             if !model.hasScanned {
                 ContentUnavailableView { ProgressView() } description: { Text("Looking for old builds and caches…") }
-            } else if model.cleanItems.isEmpty {
-                ContentUnavailableView("Nothing to Clean", systemImage: "sparkles", description: Text("No caches or old builds worth removing."))
             } else {
                 List {
+                    ForEach(model.blockedFolders) { blocked($0) }
+                    if model.cleanItems.isEmpty { Text("Nothing here worth removing.").foregroundStyle(.secondary) }
+                    if !model.findsOldFiles { oldFilesOffer }
+                    section(.files, "Old files", "In Downloads and Desktop, not used for 90 days (installers: 14). Tick what you don't need. It goes to the Trash.")
                     section(.projects, "Old builds", "Build output your projects can recreate. Projects used in the last 14 days start unticked.")
                     section(.caches, "Caches", "Apps and tools refill these when they need them.")
                 }
@@ -63,11 +66,54 @@ struct CleanView: View {
             footer
         }
         .task { await model.scan() }
-        .confirmationDialog("Permanently delete \(model.selection.count) items (\(model.selectedBytes.fileSize))?", isPresented: $confirming) {
-            Button("Delete", role: .destructive) { Task { await model.cleanSelected() } }
+        .confirmationDialog("Clean \(count(model.selection.count)) (\(model.selectedBytes.fileSize))?", isPresented: $confirming) {
+            Button("Clean", role: .destructive) { Task { await model.cleanSelected() } }
         } message: {
-            Text("They don't go to the Trash. Your next build or download may take longer.")
+            Text(confirmation)
         }
+    }
+
+    private func count(_ n: Int) -> String { n == 1 ? "1 item" : "\(n) items" }
+
+    private var confirmation: String {
+        let files = model.selectedItems.filter { $0.group == .files }.count
+        var parts: [String] = []
+        if files < model.selection.count {
+            parts.append("Caches and builds are deleted permanently. Your next build or download may take longer.")
+        }
+        if files > 0 { parts.append("\(files == 1 ? "1 old file goes" : "\(files) old files go") to the Trash.") }
+        return parts.joined(separator: " ")
+    }
+
+    private var oldFilesOffer: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Look for old files too?")
+                Text("Finds forgotten downloads and installers. macOS will ask you to allow Downloads and Desktop.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Look for Old Files") { model.setFindsOldFiles(true); Task { await model.scan() } }
+                .disabled(model.isScanning || model.isCleaning)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func blocked(_ folder: CleanItem) -> some View {
+        HStack {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("macOS is blocking \(folder.title)")
+                    Text("Turn it on under Silky Smooth Silicon, then click Scan Again.").font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "lock.fill").foregroundStyle(.orange)
+            }
+            Spacer()
+            Button("Open Settings…") { model.open(.files) }
+        }
+        .padding(.vertical, 4)
+        .help(folder.path)
     }
 
     @ViewBuilder
@@ -114,7 +160,8 @@ struct CleanView: View {
                 Text("Cleaning…")
             } else if let summary = model.cleanSummary {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Freed about \(summary.freedBytes.fileSize).")
+                    if summary.freedBytes > 0 || summary.trashed == 0 { Text("Freed about \(summary.freedBytes.fileSize).") }
+                    if summary.trashed > 0 { Text("Moved \(summary.trashedBytes.fileSize) to the Trash. Empty it to free the space.") }
                     if let first = summary.problems.first {
                         Text(summary.problems.count == 1 ? first : "\(first), and \(summary.problems.count - 1) more")
                             .font(.caption).foregroundStyle(.orange)
@@ -122,6 +169,9 @@ struct CleanView: View {
                 }
             } else if model.hasScanned {
                 Text("\(model.readings.diskFree.fileSize) free").foregroundStyle(.secondary)
+            }
+            if !model.isCleaning, let summary = model.cleanSummary, summary.trashed > 0 {
+                Button("Open Trash") { model.openTrash() }
             }
             Spacer()
             if model.isScanning && model.hasScanned { ProgressView().controlSize(.small) }
@@ -261,22 +311,73 @@ struct TuneUpView: View {
         }
     }
 
-    /// status: true is done, false needs attention, nil is only a suggestion.
-    private func row(_ status: Bool?, _ title: String, _ detail: String, @ViewBuilder action: () -> some View) -> some View {
-        LabeledContent {
-            action()
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: status == true ? "checkmark.circle.fill" : status == false ? "exclamationmark.circle.fill" : "circle.dotted")
-                    .foregroundStyle(status == true ? Color.green : status == false ? Color.orange : Color.secondary)
-                    .accessibilityLabel(status == true ? "Done" : status == false ? "Needs attention" : "Suggestion")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                    Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+}
+
+/// status: true is done, false needs attention, nil is only a suggestion.
+@MainActor
+private func row(_ status: Bool?, _ title: String, _ detail: String, @ViewBuilder action: () -> some View) -> some View {
+    LabeledContent {
+        action()
+    } label: {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: status == true ? "checkmark.circle.fill" : status == false ? "exclamationmark.circle.fill" : "circle.dotted")
+                .foregroundStyle(status == true ? Color.green : status == false ? Color.orange : Color.secondary)
+                .accessibilityLabel(status == true ? "Done" : status == false ? "Needs attention" : "Suggestion")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
+}
+
+/// The walkthrough: each step says what it does and what macOS will ask.
+struct StartView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Set up what you want, in any order. Every step is optional, and Settings can restore your power settings or remove Silky.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Set up") {
+                row(done(model.isRecommended), "Use the recommended power modes",
+                    model.readings.hasBattery
+                        ? "Saves energy on battery, full speed when plugged in.\(passwordNote)"
+                        : "Full speed, and the Mac doesn't sleep by itself.\(passwordNote)") {
+                    if !model.isRecommended { Button("Use") { model.applyRecommended() }.disabled(model.isSwitching) }
+                }
+                row(model.capabilities.permissions == .outdated ? false : done(model.capabilities.permissions == .on),
+                    "Switch modes without a password", "Asks for your password one last time. Covers only power modes and the GPU memory limit.") {
+                    if model.capabilities.permissions != .on {
+                        Button(model.capabilities.permissions == .outdated ? "Update" : "Allow") { model.setPermissions(true) }
+                            .disabled(model.isSwitching)
+                    }
+                }
+                row(done(model.launchAtLogin), "Open Silky when you log in", "macOS may ask you to approve it under Login Items.") {
+                    if !model.launchAtLogin { Button("Turn On") { model.setLaunchAtLogin(true) } }
+                }
+                row(nil, "Free up space",
+                    "Lists old builds and caches. macOS may ask to allow Documents, because projects are often there. Nothing is deleted until you confirm.") {
+                    Button("Clean Up") { model.pane = .clean }
+                }
+                row(nil, "Reduce background work", "Checks Spotlight, login items and visual effects.") {
+                    Button("Tune-Up") { model.pane = .tuneUp }
+                }
+            }
+            Section("Where to find Silky") {
+                Label("Click this icon in the menu bar, at the top right of your screen. If it's missing, the menu bar may be full: quit another menu bar app.",
+                      systemImage: model.liveMode.symbol)
+            }
+        }
+        .formStyle(.grouped)
+        .task { await model.loadCapabilities() }
+    }
+
+    private func done(_ value: Bool) -> Bool? { value ? true : nil }
+
+    private var passwordNote: String { model.capabilities.permissions == .off ? " Asks for your password." : "" }
 }
 
 struct ReportView: View {
@@ -330,6 +431,15 @@ struct SettingsView: View {
                     }
                     .disabled(model.isSwitching)
                 }
+            }
+            Section("Access to your files") {
+                LabeledContent {
+                    Button("Open…") { model.open(.files) }
+                } label: {
+                    Text("Folders macOS lets Silky read")
+                    Text("Documents for old builds; Downloads and Desktop for old files. macOS asks the first time each is needed.")
+                }
+                Toggle("Look for old files in Downloads and Desktop", isOn: Binding(get: { model.findsOldFiles }, set: { model.setFindsOldFiles($0) }))
             }
             Section("Project folders searched for old builds") {
                 ForEach(model.projectFolders, id: \.self) { Text(($0 as NSString).abbreviatingWithTildeInPath) }

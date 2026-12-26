@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared helpers for the silky CLI. Compatible with macOS Bash 3.2.
 
-SILKY_VERSION="1.1.0"
+SILKY_VERSION="1.2.0"
 SILKY_DRY_RUN="${SILKY_DRY_RUN:-0}"
 SILKY_SUPPORT_DIR="${HOME}/Library/Application Support/Silky Smooth Silicon"
 SILKY_EXIT_CANCELLED=77

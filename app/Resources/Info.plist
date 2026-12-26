@@ -27,7 +27,9 @@
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Silky looks for old build folders in your projects. It never opens your documents.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Silky checks whether projects are stored on a Desktop that syncs with iCloud.</string>
+	<string>Silky looks for old files you may no longer need, and for projects that sync with iCloud. You choose what goes to the Trash.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Silky looks for old downloads you may no longer need. You choose what goes to the Trash.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Silky looks for old builds in the project folders you added.</string>
 	<key>LSMinimumSystemVersion</key>

@@ -35,6 +35,13 @@ jobs:
           ~/.local/bin/silky status
           test "$(~/.local/bin/silky permissions status)" = on
           cat install.sh | bash -s -- --check
+      - name: Move a file to the real Trash
+        timeout-minutes: 3
+        run: |
+          echo test >"$HOME/Downloads/silky it's a test.txt"
+          /bin/bash -euc '. cli/lib/common.sh; . cli/lib/clean.sh; silky_trash "$HOME/Downloads/silky it'"'"'s a test.txt"'
+          test ! -e "$HOME/Downloads/silky it's a test.txt"
+          test -e "$HOME/.Trash/silky it's a test.txt"
       - name: Update over a running copy
         timeout-minutes: 3
         env:

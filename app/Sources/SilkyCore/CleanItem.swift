@@ -2,7 +2,13 @@ import Foundation
 
 /// One row of `silky clean --tsv`.
 public struct CleanItem: Identifiable, Equatable, Sendable {
-    public enum Group: String, CaseIterable, Sendable { case caches, projects }
+    public enum Group: String, CaseIterable, Sendable { 
+        case caches, projects
+        /// Personal files, which go to the Trash instead of being deleted.
+        case files
+        /// Not cleanable: a folder that macOS keeps Silky out of.
+        case blocked
+    }
 
     public let path: String
     public let bytes: Int64
@@ -28,13 +34,22 @@ public struct CleanItem: Identifiable, Equatable, Sendable {
 public struct CleanSummary: Equatable, Sendable {
     public var freedBytes: Int64 = 0
     public var removed = 0
+    /// Still takes up space until the Trash is emptied.
+    public var trashedBytes: Int64 = 0
+    public var trashed = 0
     public var problems: [String] = []
 
     public init(_ text: String) {
         for line in text.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard f.count == 4 else { continue }
-            freedBytes += (Int64(f[1]) ?? 0) * 1024
+            let bytes = (Int64(f[1]) ?? 0) * 1024
+            if f[0] == "trashed" {
+                trashed += 1
+                trashedBytes += bytes
+                continue
+            }
+            freedBytes += bytes
             if f[0] == "removed" {
                 removed += 1
             } else {

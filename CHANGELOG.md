@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Clean Up finds old files: forgotten downloads, installers and Desktop items. You pick them yourself, and they go to the Trash.
+- Clean Up also lists app logs.
+- A Get Started screen walks through setup the first time Silky opens.
+- Silky says when macOS is blocking a folder and opens the right settings page. Before, those results were silently missing.
+- A full guide: install, setup, permissions, every screen and fixing problems.
+
 ## 1.1.0
 
 First public release.

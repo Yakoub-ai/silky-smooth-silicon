@@ -18,11 +18,13 @@
 Silky is a free menu bar app for Macs with Apple Silicon (M1 and later) on macOS 14 or later.
 
 - **Longer battery life or full speed:** pick a mode for battery and another for the power adapter. Your Mac switches by itself.
-- **More free space:** find old builds and caches, and delete only what you choose.
+- **More free space:** find caches, old builds and forgotten downloads, and remove only what you choose.
 - **More free memory:** see which apps use the most, and quit them.
 - **Less background work:** check Spotlight, login items, visual effects and more.
 
-It includes a command line tool, `silky`, that does the same things.
+It includes a command line tool, `silky`, for the same jobs.
+
+**New here?** The [guide](docs/GUIDE.md) covers installing, setting up, permissions, every screen and fixing problems.
 
 ## Install
 
@@ -72,6 +74,26 @@ It takes the same options.
 
 </details>
 
+## Set up
+
+Silky opens a **Get Started** screen the first time. Each step is optional:
+
+1. Use the recommended power modes.
+2. Allow switching modes without a password.
+3. Open Silky when you log in.
+4. Free up space with Clean Up.
+5. Reduce background work with Tune-Up.
+
+Silky asks for access only when a feature needs it, and never for Full Disk Access:
+
+| Access | Used for |
+| --- | --- |
+| Your password | Changing power modes, unless you allow it without one |
+| Documents | Finding old builds in your projects |
+| Downloads and Desktop | Finding old files, after you click **Look for Old Files** |
+
+More in the [guide](docs/GUIDE.md#permissions).
+
 ## What it does
 
 ### Power modes
@@ -88,14 +110,19 @@ macOS keeps separate settings for battery and power adapter, and switches betwee
 
 ### Clean Up
 
-Lists old builds and caches with their sizes. You choose what goes, and nothing is deleted until you confirm. Deleted items don't go to the Trash.
+Lists old files, old builds and caches with their sizes. You choose what goes, and nothing is removed until you confirm.
+
+- **Old files** are items in Downloads and on the Desktop not used for 90 days, or 14 days for installers. They're never ticked for you, and they go to the Trash.
+- **Old builds and caches** are deleted permanently, because your tools and apps create them again.
+
+How it decides:
 
 - A build folder is listed only if the project file that recreates it is next to it. Files tracked by git are never listed.
 - `build`, `dist` and `target` are listed only when git ignores them.
 - Projects used in the last 14 days start unticked, and so do Python environments and app caches Silky doesn't recognise.
 - Skipped completely: Apple's own caches, and JetBrains and Android Studio caches, which hold your local file history.
 
-<img src="docs/clean-up.png" width="560" alt="The Clean Up screen, listing old builds and caches with sizes and checkboxes">
+<img src="docs/clean-up.png" width="560" alt="The Clean Up screen, listing old files, old builds and caches with sizes and checkboxes">
 
 Clearing caches frees space. It doesn't make a Mac faster on its own, and the next build or download takes longer, so do it when you need the room.
 
@@ -121,6 +148,7 @@ silky mode auto                 # recommended modes
 silky mode battery              # change the power source in use now
 silky mode performance --source ac
 silky clean                     # list only
+silky clean --old-files         # also list old files in Downloads and Desktop
 silky clean --recommended       # delete the ticked items
 silky spotlight                 # which project folders are indexed
 silky folders add ~/Work        # also look for old builds here
@@ -148,8 +176,11 @@ Add `--dry-run` to any command that changes something.
 
 Tests use stand-ins for `pmset`, `sudo` and other system commands, so they never change your Mac. On GitHub, each change is also installed, updated and removed on clean Apple Silicon virtual machines.
 
+The app only shows readings and buttons. Every change goes through the `silky` command inside it, so the app and Terminal always do the same thing, and one set of tests covers both.
+
 ```text
 install.sh            Downloads and installs the latest release
+docs/                 The guide and screenshots
 cli/silky, cli/lib/   Everything that changes the Mac, also bundled in the app
 app/Sources/          SilkyCore (readings, parsing), the app, and SilkyChecks (tests)
 scripts/              install.sh, build-app.sh, package.sh, make-icon.swift

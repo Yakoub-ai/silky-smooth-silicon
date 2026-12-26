@@ -130,6 +130,52 @@ silky clean --recommended >/dev/null 2>&1
 check "the folder they imitate is untouched" test -f "$C/victim/work/blob"
 check "and so are they" test -f "$trick/node_modules/blob"
 
+# Old files in Downloads and Desktop. The clock is moved, because the change
+# time that decides what is old can't be faked.
+D="$HOME/Downloads"
+days() { export SILKY_TEST_NOW="$(($(date +%s) + $1 * 86400))"; }
+old() { silky clean --tsv --old-files; }
+mkdir -p "$D/holiday" "$D/repo/.git" "$HOME/Desktop"
+for f in "$D/setup.dmg" "$D/movie.mov" "$D/holiday/a.jpg" "$D/repo/x" "$D/sub.mov" "$HOME/Desktop/it's old.mov"; do
+  dd if=/dev/zero of="$f" bs=1m count=2 2>/dev/null
+done
+touch -t 201901010000 "$D/movie.mov"
+ln -s "$D/movie.mov" "$D/link.mov"
+days 5; assert_not_contains "a new file with an old date is not old" "$(old)" "movie.mov"
+days 20; scan="$(old)"
+assert_contains "installers are listed after 14 days" "$(field "$D/setup.dmg" 6)" "Installer. In Downloads, not used for 20 days."
+assert_eq "other files are not" "" "$(row "$D/movie.mov")"
+days 100; scan="$(old)"
+for f in "$D/movie.mov" "$D/holiday" "$HOME/Desktop/it's old.mov"; do
+  assert_eq "listed after 90 days: ${f##*/}" "files" "$(field "$f" 4)"
+done
+assert_eq "old files are never recommended" "" "$(printf '%s\n' "$scan" | awk -F '\t' '$4 == "files" && $3 != 0')"
+assert_eq "git projects are not listed" "" "$(row "$D/repo")"
+assert_eq "links are not listed" "" "$(row "$D/link.mov")"
+assert_not_contains "nothing personal is listed unless asked" "$(silky clean --tsv)" "$D"
+export SILKY_MOCK_OPENED="$D/sub.mov|$(date -r $((SILKY_TEST_NOW - 86400)) '+%Y-%m-%d %H:%M:%S %z')"
+assert_not_contains "a file opened yesterday is not old" "$(old)" "sub.mov"
+silky clean --recommended --old-files >/dev/null
+check "--recommended leaves old files alone" test -f "$D/movie.mov"
+out="$(printf '%s\n' "$D/movie.mov" | silky clean --paths-from-stdin --dry-run)"
+check "dry run keeps old files" test -f "$D/movie.mov"
+out="$(printf '%s\n' "$D/movie.mov" "$HOME/Desktop/it's old.mov" "$D/sub.mov" "$D/repo" "$D" "$D/holiday/a.jpg" "$D/link.mov" | silky clean --paths-from-stdin)"
+assert_eq "chosen old files go to the Trash" 2 "$(printf '%s\n' "$out" | grep -c '^trashed')"
+assert_eq "everything else is refused" 5 "$(printf '%s\n' "$out" | grep -c '^skipped')"
+check "the file is in the Trash, not deleted" test -f "$HOME/.Trash/movie.mov"
+check "unchosen files stay" test -f "$D/setup.dmg"
+days 0; assert_contains "a file that is no longer old is refused" "$(printf '%s\n' "$D/setup.dmg" | silky clean --paths-from-stdin)" "skipped"
+
+# Folders that macOS blocks are reported, not silently left out.
+chmod 300 "$D" "$C"
+scan="$(old)"; out="$(silky clean --old-files)"
+assert_eq "blocked Downloads is reported" "blocked" "$(field "$D" 4)"
+assert_eq "blocked project folder is reported" "blocked" "$(field "$(cd -P "$C" && pwd)" 4)"
+assert_contains "and explained" "$out" "Files & Folders"
+assert_contains "a blocked folder can't be cleaned" "$(printf '%s\n' "$D" | silky clean --paths-from-stdin)" "skipped"
+chmod 700 "$D" "$C"
+unset SILKY_TEST_NOW SILKY_MOCK_OPENED
+
 # Spotlight
 export SILKY_MOCK_INDEXED="$C"
 assert_contains "indexed folder is reported" "$(silky spotlight)" "indexed   $C"
