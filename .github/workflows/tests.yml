@@ -91,11 +91,11 @@ jobs:
           plutil -create xml1 "$app/Contents/Info.plist"
           plutil -insert CFBundleIdentifier -string com.example.silkytest "$app/Contents/Info.plist"
           ~/.local/bin/silky apps
-          ~/.local/bin/silky apps remove "$app"
+          ~/.local/bin/silky apps remove "$app" --yes
           test ! -e "$app"
           test ! -e ~/Library/Caches/com.example.silkytest
           test -e "$HOME/.Trash/Silky Test.app"
-          ~/.local/bin/silky trash --empty
+          ~/.local/bin/silky trash --empty --yes
           test ! -e "$HOME/.Trash/Silky Test.app"
       - name: Uninstall
         timeout-minutes: 3

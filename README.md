@@ -15,7 +15,7 @@
 
 </div>
 
-Silky is a free menu bar app for Macs with Apple Silicon (M1 and later) on macOS 14 or later.
+Silky is a free menu bar app. You need a Mac with Apple Silicon (M1 or later) and macOS 14 or later. Intel Macs cannot run it.
 
 - **Longer battery life or full speed:** pick a mode for battery and another for the power adapter. Your Mac switches by itself.
 - **More free space:** find caches, old builds, large files and forgotten downloads, and remove only what you choose. Uninstall apps with their leftovers, and get an alert when storage runs low.
@@ -38,7 +38,9 @@ curl -fsSL https://raw.githubusercontent.com/Yakoub-ai/silky-smooth-silicon/main
 
 This downloads the latest release, checks it, puts the app in Applications, adds the `silky` command and starts the app. It asks whether you want to switch modes without a password, and whether to start at login. When a new version is out, Silky tells you and updates with one click. You can [read the script](install.sh) first.
 
-You need a Mac with an M1 chip or later. Every release is tested on macOS 15 and 26. It's built for macOS 14 too, but not tested there.
+You need a Mac with Apple Silicon (M1 or later) and macOS 14 or later. Every release is tested on macOS 15 and 26. It's built for macOS 14 too, but GitHub no longer offers a macOS 14 test Mac, so that version is not tested there.
+
+After an update, macOS may ask again for access to Documents, Downloads or Desktop. That happens because the app isn't signed with an Apple Developer ID.
 
 **Remove it** in the app under Settings, or with `silky uninstall`. Both restore your power settings.
 
@@ -157,6 +159,14 @@ Stops the Mac from sleeping during long tasks while it's plugged in. On battery 
 
 ## Command line
 
+If Terminal says `silky: command not found`, run this once and open a new window:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
+```
+
+You can also type `~/.local/bin/silky` instead of `silky`. The app works either way.
+
 ```bash
 silky status                    # power, memory and storage
 silky mode auto                 # recommended modes
@@ -167,11 +177,11 @@ silky reset                     # restore your power settings
 
 silky clean                     # list builds and caches
 silky clean --files             # also list old and large personal files
-silky clean --recommended       # delete the ticked items
+silky clean --recommended       # delete the ticked items (asks first)
 silky folders add ~/Work        # also look for old builds here
-silky trash --empty             # empty the Trash
+silky trash --empty             # empty the Trash (asks first)
 silky apps                      # installed apps, size and last use
-silky apps remove "/Applications/Name.app"
+silky apps remove "/Applications/Name.app"   # asks first
 
 silky audit                     # read-only health check
 silky spotlight                 # which project folders are indexed
@@ -184,9 +194,11 @@ silky help
 
 To see what a command would change without changing it, add `--dry-run`. It works with `mode`, `gpu`, `reset`, `clean`, `trash`, `apps remove`, `optimize`, `permissions` and `uninstall`.
 
+`silky clean --recommended`, `silky trash --empty` and `silky apps remove` ask you to confirm. Add `--yes` to skip that question, for example in a script.
+
 ## Safety
 
-- **Password-free switching** is optional. The rule allows six named `pmset` settings and the GPU memory limit, matched exactly, and is checked with `visudo` before it's installed. Without it, a mode change asks for your password once.
+- **Password-free switching** is optional. Silky adds a tightly limited administrator rule so it can change six power settings and the GPU memory limit, and nothing else. Those power settings are changed with `pmset`, the macOS power tool. Before the rule is installed, Silky checks it with `visudo`, the tool that verifies administrator rules. Without the rule, a mode change asks for your password once.
 - **Undo:** Silky saves your power settings before its first change. `silky reset` restores them.
 - **Privacy:** Silky connects only to GitHub: once a day to ask for the latest version number, and to download updates. It sends nothing about you or your Mac. You can turn the daily check off in Settings.
 - **Low overhead:** readings only update while the menu or window is open.

@@ -83,6 +83,10 @@ silky_ssd_free_gb() {
   df -g "$HOME" 2>/dev/null | awk 'NR==2 {print $4}'
 }
 
+silky_ssd_total_gb() {
+  df -g "$HOME" 2>/dev/null | awk 'NR==2 {print $2}'
+}
+
 silky_swap_usage() {
   silky_sysctl_n vm.swapusage || printf '%s\n' "unavailable"
 }

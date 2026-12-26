@@ -74,7 +74,9 @@ assert_eq "chosen items are removed" 2 "$(printf '%s\n' "$out" | grep -c '^remov
 check_not "chosen folder is gone" test -e "$C/nolock/node_modules"
 check "its project is still there" test -f "$C/nolock/package.json"
 
-silky clean --recommended >/dev/null
+check_not "recommended needs confirmation" sh -c "/bin/bash '$SILKY' clean --recommended </dev/null"
+check "recommended without confirmation keeps files" test -d "$C/old/node_modules"
+silky clean --recommended --yes >/dev/null
 check_not "recommended: old node_modules gone" test -e "$C/old/node_modules"
 check "cache folder itself stays" test -d "$HOME/.npm/_cacache"
 assert_eq "cache folder is empty" "" "$(ls -A "$HOME/.npm/_cacache")"
@@ -82,11 +84,11 @@ for keep in "$C/active/node_modules/blob" "$C/py/.venv/blob" "$C/plain/dist/blob
   "$HOME/Library/Caches/BigApp/blob" "$HOME/Library/Caches/JetBrains/blob" "$WORKDIR/outside/precious/blob" "$C/old/package.json"; do
   check "kept ${keep#"$WORKDIR"/}" test -f "$keep"
 done
-assert_contains "nothing left to recommend" "$(silky clean --recommended)" "Nothing recommended"
+assert_contains "nothing left to recommend" "$(silky clean --recommended --yes)" "Nothing recommended"
 
 # A file that can't be deleted is reported, not hidden.
 fill "$HOME/.npm/_cacache/stuck"; chmod 500 "$HOME/.npm/_cacache/stuck"
-out="$(silky clean --recommended --tsv)"; rc=$?
+out="$(silky clean --recommended --tsv --yes)"; rc=$?
 chmod 700 "$HOME/.npm/_cacache/stuck"
 assert_contains "failure is reported" "$out" "failed"
 assert_eq "failure sets the exit code" 1 "$rc"
@@ -126,7 +128,7 @@ scan="$(silky clean --tsv)"
 assert_not_contains "names with tabs or line breaks are never listed" "$scan" "victim"
 assert_eq "nor are such caches" 0 "$(field "$HOME/Library/Caches/BigApp" 3 | grep -c 1)"
 printf '%s\n' "$C/victim" | silky clean --paths-from-stdin >/dev/null
-silky clean --recommended >/dev/null 2>&1
+silky clean --recommended --yes >/dev/null 2>&1
 check "the folder they imitate is untouched" test -f "$C/victim/work/blob"
 check "and so are they" test -f "$trick/node_modules/blob"
 
@@ -156,7 +158,7 @@ assert_not_contains "nothing personal is listed unless asked" "$(silky clean --t
 SILKY_MOCK_OPENED="$D/sub.mov|$(date -r $((SILKY_TEST_NOW - 86400)) '+%Y-%m-%d %H:%M:%S %z')"
 export SILKY_MOCK_OPENED
 assert_not_contains "a file opened yesterday is not old" "$(old)" "sub.mov"
-silky clean --recommended --files >/dev/null
+silky clean --recommended --files --yes >/dev/null
 check "--recommended leaves old files alone" test -f "$D/movie.mov"
 out="$(printf '%s\n' "$D/movie.mov" | silky clean --paths-from-stdin --dry-run)"
 check "dry run keeps old files" test -f "$D/movie.mov"
@@ -199,9 +201,11 @@ assert_eq "only the chosen one is deleted" "com.apple.thing link lock" "$(ls "$X
 clear_log
 check_not "needs --empty" silky trash
 silky trash --empty --dry-run >/dev/null; assert_eq "dry run doesn't call Finder" "" "$(log)"
-silky trash --empty >/dev/null; assert_contains "asks Finder" "$(log)" "empty trash"
-assert_contains "explains a refused permission" "$(SILKY_MOCK_FINDER_ERROR=-1743 silky trash --empty 2>&1)" "Automation"
-SILKY_MOCK_FINDER_ERROR=-128 silky trash --empty >/dev/null 2>&1; assert_eq "cancelling is not an error" 77 "$?"
+check_not "emptying the Trash needs confirmation" sh -c "/bin/bash '$SILKY' trash --empty </dev/null"
+assert_eq "Trash is not emptied without confirmation" "" "$(log)"
+silky trash --empty --yes >/dev/null; assert_contains "asks Finder" "$(log)" "empty trash"
+assert_contains "explains a refused permission" "$(SILKY_MOCK_FINDER_ERROR=-1743 silky trash --empty --yes 2>&1)" "Automation"
+SILKY_MOCK_FINDER_ERROR=-128 silky trash --empty --yes >/dev/null 2>&1; assert_eq "cancelling is not an error" 77 "$?"
 
 # Folders that macOS blocks are reported, not silently left out.
 chmod 300 "$D" "$C"

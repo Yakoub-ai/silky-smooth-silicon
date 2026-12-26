@@ -37,7 +37,9 @@ export SILKY_MOCK_OPEN_APP=""
 for bad in "$A/Safari.app" "$A/Silky Smooth Silicon.app" "$A" "$HOME/Documents" "/System/Applications/Mail.app" ""; do
   check_not "refuses [$bad]" silky apps remove "$bad"
 done
-silky apps remove "$P" >/dev/null; assert_eq "removal succeeds" 0 "$?"
+check_not "remove needs confirmation" sh -c "/bin/bash '$SILKY' apps remove '$P' </dev/null"
+check "remove without confirmation keeps the app" test -d "$P"
+silky apps remove "$P" --yes >/dev/null; assert_eq "removal succeeds" 0 "$?"
 check_not "the app is gone" test -e "$P"
 check "it is in the Trash" test -d "$HOME/.Trash/Paint Pro's.app"
 check_not "so are its settings" test -e "$L/Preferences/com.example.paint.plist"
@@ -63,12 +65,12 @@ assert_not_contains "copies are recognised in any case" "$(silky apps remove "$A
 
 # With two copies, the settings still belong to the other one.
 app "$HOME/Applications/Notes.app" com.example.notes
-silky apps remove "$A/Notes.app" >/dev/null
+silky apps remove "$A/Notes.app" --yes >/dev/null
 check "settings stay while another copy exists" test -f "$L/Preferences/com.example.notes.plist"
 
 # An app that can't be moved keeps its settings.
 chmod 500 "$HOME/Applications"
-out="$(silky apps remove "$HOME/Applications/Notes.app")"; rc=$?
+out="$(silky apps remove "$HOME/Applications/Notes.app" --yes)"; rc=$?
 chmod 700 "$HOME/Applications"
 assert_eq "failure is reported" "1 failed" "$rc $(printf '%s\n' "$out" | cut -f1)"
 check "and its settings stay" test -f "$L/Preferences/com.example.notes.plist"

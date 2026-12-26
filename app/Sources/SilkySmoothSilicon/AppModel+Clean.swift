@@ -34,7 +34,7 @@ extension AppModel {
     func emptyTrash() async {
         guard !isCleaning else { return }
         isCleaning = true
-        let result = await cli.run(["trash", "--empty"])
+        let result = await cli.run(["trash", "--empty", "--yes"])
         isCleaning = false
         cleanSummary = nil
         message = result.succeeded || result.status == Command.cancelled ? nil : result.message

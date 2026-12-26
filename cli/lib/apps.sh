@@ -77,9 +77,13 @@ silky_app_leftovers() {
 
 silky_app_remove() {
   _app="${1%/}"
+  _yes="${2:-0}"
   silky_app_paths | grep -Fxq -- "$_app" || silky_die "Silky can't remove $_app. Run 'silky apps' to see which apps it can."
   _name="$(basename "$_app" .app)"
   if silky_app_is_open "$_app"; then silky_die "Quit $_name first."; fi
+  if ! silky_is_dry_run; then
+    silky_confirm "$_yes" "Nothing was removed." || return 0
+  fi
 
   _all="$_app
 $(silky_app_leftovers "$_app")"
@@ -108,9 +112,23 @@ silky_apps() {
       ;;
     --tsv) silky_app_rows ;;
     remove)
-      if [ "${3:-}" = "--dry-run" ]; then SILKY_DRY_RUN=1; fi
-      [ -n "${2:-}" ] || silky_die "Usage: silky apps remove <app> [--dry-run]"
-      silky_app_remove "$2"
+      shift
+      _app=""
+      _yes=0
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --dry-run) SILKY_DRY_RUN=1 ;;
+          --yes) _yes=1 ;;
+          -*) silky_die "Unknown flag for silky apps remove: $1" ;;
+          *)
+            [ -z "$_app" ] || silky_die "Usage: silky apps remove <app> [--dry-run] [--yes]"
+            _app="$1"
+            ;;
+        esac
+        shift
+      done
+      [ -n "$_app" ] || silky_die "Usage: silky apps remove <app> [--dry-run] [--yes]"
+      silky_app_remove "$_app" "$_yes"
       ;;
     *) silky_die "Usage: silky apps [remove <app>]" ;;
   esac
